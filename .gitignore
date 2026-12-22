@@ -1,0 +1,17 @@
+.build/
+*.apk
+*.aab
+*.dex
+*.class
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+*.pass
+.env
+.env.*
+local.properties
+__pycache__/
+.DS_Store
