@@ -385,6 +385,12 @@ final class RosterArt {
         }
         c.restore();
     }
+    /** One original painted lateral face in illustrator coordinates. The studio bakes
+     * only this layer; silhouettes, openings, badges and skins still belong to this class. */
+    static void paintStudioFace(Canvas canvas, Paint paint, int slot, int skin, boolean detail){
+        Figure f=FIGURES[slot];
+        paintSide(canvas,paint,f,Arsenal.ALL[slot].skins[skin],BRUSH.get(),detail,false,false);
+    }
     private static Paint edgePaint(Paint p,Brush b,Edge e,boolean far){
         p.setStyle(Paint.Style.FILL);p.setStrokeWidth(e.hole?1.9f:2.9f);
         p.setColor(mix(b.base,b.light,far?.18f:e.hole?.37f:.75f));return p;

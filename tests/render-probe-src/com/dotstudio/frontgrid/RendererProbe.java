@@ -34,7 +34,18 @@ public final class RendererProbe {
    g.f.botFlashes=new Game.BotFlashView[]{f,f};render(r);
    check(r.stats().triangles>bas&&r.stats().drawCalls==baseCalls+1,"both NPC flashes batched on no-particles preset");
    g.f.botFlashes=new Game.BotFlashView[]{};
-   g.f.effects=new Game.EffectView[]{orb,burst,fog};render(r);check(r.stats().triangles>bas,"game objects visible with particles off");g.f.effects=new Game.EffectView[]{};
+   // Dense game fog intentionally hides scene actors. Their varying mesh
+   // triangle count is not evidence that an effect disappeared. Keep the
+   // original assertion, but measure effects against an actor-free baseline,
+   // then require every effect by itself to submit geometry as well.
+   g.f.actors=new Game.ActorView[]{};render(r);int effectBase=r.stats().triangles;
+   g.f.effects=new Game.EffectView[]{orb,burst,fog};render(r);
+   check(r.stats().triangles>effectBase,"game objects visible with particles off");
+   for(Game.EffectView effect:new Game.EffectView[]{orb,burst,fog}){
+    g.f.effects=new Game.EffectView[]{effect};render(r);
+    check(r.stats().triangles>effectBase,"individual essential effect visible with particles off: "+effect.kind);
+   }
+   g.f.effects=new Game.EffectView[]{};
   }
   System.out.println("RendererProbe: "+(MapData.ALL.length*Settings.PRESETS.length)+" map/preset geometry and real draw-accounting probes; no-particles gameplay-object/NPC-flash probes.");
  }

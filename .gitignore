@@ -1,17 +1,22 @@
+# Build products and local/private signing configuration are never source.
 .build/
+build/
 *.apk
+*.keystore
+*.jks
+*.p12
+*.pass
+local.properties
+__pycache__/
+*.pyc
+.DS_Store
+
+# Keep additional repository-level credential and build safeguards.
 *.aab
 *.dex
 *.class
-*.jks
-*.keystore
-*.p12
 *.pfx
 *.pem
 *.key
-*.pass
 .env
 .env.*
-local.properties
-__pycache__/
-.DS_Store

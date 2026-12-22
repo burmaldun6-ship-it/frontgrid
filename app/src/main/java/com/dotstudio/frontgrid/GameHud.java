@@ -152,14 +152,13 @@ final class GameHud extends View {
         c.save();c.scale(scale,scale);
         if(alive&&utility.busy())utilityArt.drawHand(c,utility,w,h,game.settings.fov,frame.zoom);
         else if(alive&&optic<.994f){
-            float wp=Math.min(w/1040f,h/620f);
             float focus=frame.aimBlend;
             // Exit the circular sight picture gradually, while leaving its world view untouched.
-            float locX=center+(left?-110:110)*(1-focus),locY=h+45+33*focus+h*.51f*optic+6f*reflex;
+            float locX=PropHudPose.x(w,left,focus),locY=PropHudPose.y(h,focus,optic,reflex);
             float recoil=Math.min(1,s.viewKick*1.12f);
             float walkBob=(s.actors[0].grounded&&Math.abs(str())+Math.abs(walk())>.15f)?(float)Math.sin(s.foot*9f)*3.3f*(1-.64f*focus):0;
             Arsenal.drawHeld(c,weaponPaint,game.weapon,game.skin,locX+walkBob,locY+Math.abs(walkBob)*.75f,
-                    wp*(1+.12f*focus),recoil,rel,game.settings.detail,
+                    PropHudPose.scale(w,h,focus),recoil,rel,game.settings.detail,
                     s.shotLife>.057f&&(game.settings.particles||s.lastPlayerShotQuiet),
                     s.quietModule.installed(),s.quietModule.transition(),s.quietModule.progress(),focus,left);
         }

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark"><title>Фронт: Сектор · Мастерская моделей</title>
+<style>
+:root{--ground:#121413;--panel:#1a1d1b;--line:#393d37;--white:#f0ede4;--muted:#a8aca2;--sub:#92998d;--amber:#f5bf69;--mint:#b6dcc6;--ink:#131611}*{box-sizing:border-box}
+html{background:var(--ground);color:var(--white);font:15px/1.35 system-ui,-apple-system,Segoe UI,sans-serif}
+body{margin:0}button,input,select{font:inherit;color:inherit}button,select{cursor:pointer}button,select,input{background:#242824;border:1px solid #444a42;border-radius:5px;min-height:36px}
+button{padding:7px 12px}button:hover,select:hover{border-color:#9caa98}button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
+button:disabled,select:disabled{opacity:.42;cursor:default}select{max-width:100%;padding:5px 24px 5px 9px}input{padding:5px 9px;width:100%}::placeholder{color:#a1a69a}button[aria-pressed=true]{color:var(--amber);background:#342e22;border-color:#a78247}
+.shell{max-width:1600px;margin:auto;padding:0 clamp(12px,3vw,48px) 24px}
+header{height:65px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;text-transform:uppercase;letter-spacing:.11em;font-size:12px;font-weight:700;display:flex;align-items:center;gap:10px}
+.mark{width:26px;height:24px;color:var(--amber)}.status{font:11px ui-monospace,monospace;color:var(--mint);letter-spacing:.1em;display:flex;align-items:center;gap:8px}.status:before{content:'';height:6px;width:6px;border-radius:100%;background:var(--mint)}
+main{display:grid;grid-template-columns:215px minmax(0,1fr);gap:clamp(16px,2.4vw,36px);padding-top:22px}
+aside{min-width:0}h1,h2,p{margin:0}.eyebrow,.label,.micro{font:11px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase}.eyebrow{color:var(--amber)}.label,.micro{color:var(--muted)}
+aside h2{font-size:23px;line-height:1.12;letter-spacing:-.04em;margin:5px 0 15px}
+.picker{border-top:1px solid var(--line);padding-top:12px}.picker label{display:block;color:var(--muted);font-size:12px;margin:6px 0}
+.picker select{width:100%}.selectrow{display:flex;align-items:center;gap:5px}#roster{max-height:min(63vh,660px);min-height:120px;overflow:auto;margin-top:12px;border-top:1px solid var(--line);scrollbar-width:thin;scrollbar-color:#586054 transparent}
+.listrow{display:flex;width:100%;text-align:left;align-items:center;gap:10px;border:0;border-bottom:1px solid #2f322d;border-radius:0;background:transparent;min-height:35px;font-size:13px;font-weight:550;padding:7px 6px}
+.listrow small{color:#93998d;font:11px ui-monospace,monospace}.listrow.on{background:#292c25;color:var(--amber);box-shadow:inset 2px 0 var(--amber)}.listrow.on small{color:var(--amber)}.listrow:hover{background:#242722}.nomatch{font-size:13px;color:var(--muted);padding:12px 2px}
+.work{min-width:0}.heading{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:12px}.heading h1{line-height:.98;font-size:clamp(32px,4.3vw,68px);font-weight:620;letter-spacing:-.065em;margin-top:7px}.heading .index{color:var(--sub);font:13px ui-monospace,monospace}
+.stagewrap{position:relative;background:#1a211e;border:1px solid #434c43;border-radius:9px;overflow:hidden}
+#stage{width:100%;height:clamp(275px,45vh,585px);display:block;cursor:grab;touch-action:none}#stage[aria-busy=true]{cursor:progress}#stage:active{cursor:grabbing}
+.stage-note{border-top:1px solid var(--line);color:#bec6b8;min-height:36px;display:flex;align-items:center;justify-content:space-between;padding:7px 13px;font-size:12px;gap:8px;background:#1e231f}.stage-note .idx{font:11px ui-monospace,monospace;white-space:nowrap;color:#c4cabe}
+.controls{margin-top:12px;display:flex;flex-wrap:wrap;gap:10px 12px;align-items:end}.field{display:grid;gap:4px;min-width:0}.field label{font-size:11px;color:var(--muted)}.field select{font-size:13px}
+#skin{min-width:135px}.toolbar{margin-top:12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.toolbar button{font-size:13px;min-height:36px}.toolbar .step{min-width:36px;padding:4px 8px;font-size:18px}.toolbar .sep{margin:0 3px;width:1px;height:20px;background:var(--line)}
+#shot{background:var(--amber);color:#241b0e;font-weight:650;border-color:#ffc878;margin-left:auto}#shot:hover{background:#ffd591}#notice{min-height:1.3em;color:var(--mint);font-size:12px;margin-top:6px}
+details{border-top:1px solid var(--line);padding-top:10px;margin-top:10px;color:var(--muted);font-size:13px}summary{cursor:pointer;color:var(--white)}details p{max-width:90ch;margin:7px 0}
+.foot{margin-top:22px;border-top:1px solid var(--line);padding-top:10px;display:flex;gap:12px;justify-content:space-between;font:10px ui-monospace,monospace;letter-spacing:.08em;color:var(--sub)}
+@media(max-width:900px){main{grid-template-columns:177px minmax(0,1fr);gap:16px}.shell{padding-inline:14px}.controls{gap:7px}.field select{max-width:200px}#skin{min-width:120px}}
+@media(max-width:700px){header{height:47px}main{display:flex;flex-direction:column;gap:14px;padding-top:12px}aside h2,aside .eyebrow,#roster,.picker .extra,aside .hide-narrow{display:none}.picker{border:0;padding:0;display:grid;grid-template-columns:43% 1fr;gap:8px}.picker label{margin-top:0;font-size:11px}.heading{margin-bottom:8px}.heading h1{font-size:34px}.stagewrap{border-radius:7px}#stage{height:clamp(235px,37vh,440px)}.stage-note{font-size:11px;padding:6px 8px}.stage-note .idx{font-size:10px}.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-top:10px;gap:6px}.field select{max-width:none;width:100%}.toolbar{gap:4px}.toolbar button{font-size:12px}.toolbar .sep{display:none}.foot{margin-top:14px}.heading .index{font-size:11px}#shot{margin-left:0}.brand{font-size:11px}.shell{padding-inline:10px}}
+@media(max-width:480px){.stagewrap.dual #stage{height:clamp(355px,56vh,490px)}}
+@media(max-height:500px) and (min-width:701px){#stage{height:58vh;min-height:210px}header{height:33px}main{padding-top:8px}.heading h1{font-size:32px}.heading{margin-bottom:5px}.controls{margin-top:6px}.stage-note{min-height:25px;padding-block:3px}}
+</style></head>
+<body><noscript>Для офлайн-мастерской нужен включённый JavaScript. Сетевые подключения не требуются.</noscript><div class="shell">
+<header><div class="brand"><svg class="mark" viewBox="0 0 28 24" aria-hidden="true"><path fill="currentColor" d="M1 22 11 2h7L8 22zM15 22l7-14h6l-7 14z"/></svg> Фронт: Сектор <span style="color:#858d7e"> / </span> Арт-цех</div><div class="status">OFFLINE</div></header>
+<main><aside><div class="eyebrow">Инвентарная книга</div><h2>Каталог</h2><div class="picker">
+<div class="extra"><label for="filter">Найти по названию</label><input id="filter" type="search" placeholder="Например, М24" autocomplete="off"></div>
+<div><label for="group">Группа</label><select id="group"></select></div>
+<div><label for="model">Модель</label><select id="model"></select></div></div><div id="roster" aria-label="Список моделей"></div></aside>
+<section class="work"><div class="heading"><div><div class="eyebrow" id="groupname">Мастерская моделей</div><h1 id="title">Загрузка…</h1></div><div class="index" id="index">— / 48</div></div>
+<div class="stagewrap"><canvas id="stage" tabindex="0" aria-label="Вид модели. Для вращения перетащите или используйте стрелки на клавиатуре."></canvas>
+<div class="stage-note"><span id="hint">Подготовка поверхности…</span><span class="idx" id="stats"></span></div></div>
+<div class="controls">
+<div class="field"><label for="view">Вид</label><select id="view"><option value="orbit">Свободная орбита · 3D</option><option value="card">Профиль · арсенал</option><option value="hip">В руках · от бедра</option><option value="ads">В руках · прицел</option></select></div>
+<div class="field"><label for="skin">Отделка</label><select id="skin"></select></div>
+<div class="field"><label for="material">Материал 3D</label><select id="material"><option value="paint">Рисунок арсенала</option><option value="npc">Цвет в мире NPC</option><option value="mask">Силуэт</option><option value="wire">Сетка</option></select></div>
+<div class="field"><label for="quality">Качество</label><select id="quality"></select></div></div>
+<div class="toolbar"><button id="compare" aria-pressed="false">Сравнить A / B</button><button id="projection" aria-pressed="true" title="Ортографическая или перспективная камера">Перспектива</button>
+<span class="sep"></span><button class="step" id="rotateLeft" title="Повернуть влево" aria-label="Повернуть влево">↶</button><button class="step" id="rotateRight" title="Повернуть вправо" aria-label="Повернуть вправо">↷</button>
+<button class="step" id="zoomOut" aria-label="Отдалить" title="Отдалить">−</button><button class="step" id="zoomIn" aria-label="Приблизить" title="Приблизить">+</button>
+<button id="reset" title="Исходный ракурс и масштаб">Сброс вида</button><button id="shot">Снимок PNG ↓</button></div>
+<div id="notice" role="status" aria-live="polite"></div><details><summary>Что именно я вижу?</summary>
+<p><b>3D:</b> геометрия предметов у NPC из игрового рендера. «Цвет в мире NPC» использует исходные цвета вершин без тумана карты. «Рисунок арсенала» переносит игровую боковую роспись на эти грани только для осмотра: в матче на NPC такого подробного рисунка нет.</p>
+<p><b>Профиль и вид в руках:</b> кадры отдельного игрового Canvas-рендера на нейтральном фоне. Ракурс, поза и оптические накладки соответствуют этим состояниям, но кадры не сняты на Android. В полном оптическом прицеле у снайперских предметов корпус штатно скрыт. Чтобы посмотреть отделку, переключитесь на «От бедра».</p>
+<p><b>Управление:</b> тяните мышью или пальцем, нажимайте стрелки, меняйте масштаб колесом или кнопками. В сравнении обе отделки движутся одной камерой. «Снимок PNG» сохраняет текущий кадр вместе с подписями. Нижние два пресета используют упрощённые детали рисунка, как в игре; эффекты карты и игровая частота кадров здесь не моделируются.</p></details>
+</section></main><footer class="foot"><span>FRONTGRID / MODEL STUDIO · 01</span><span>48 ФОРМ · 96 ОТДЕЛОК</span></footer>
+</div><script type="application/json" id="catalog">/*@catalog*/</script><script>/*@renderer.js*/</script><script>/*@app.js*/</script>
+</body></html>

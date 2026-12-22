@@ -776,7 +776,7 @@ public final class WorldRenderer implements GLSurfaceView.Renderer {
         }
     }
 
-    static final class Mesh {
+    static final class Mesh implements NpcHeldMesh.Sink {
         float[] data;
         FloatBuffer floats;
         int size;
@@ -788,7 +788,7 @@ public final class WorldRenderer implements GLSurfaceView.Renderer {
             floats.put(data,0,size).position(0);
             return floats;
         }
-        void vert(float x,float y,float z,float r,float g,float b) {
+        @Override public void vert(float x,float y,float z,float r,float g,float b) {
             if(size+FLOATS>data.length)data=Arrays.copyOf(data,Math.max(size+FLOATS,data.length*2));
             data[size++]=x;data[size++]=y;data[size++]=z;data[size++]=r;data[size++]=g;data[size++]=b;
         }

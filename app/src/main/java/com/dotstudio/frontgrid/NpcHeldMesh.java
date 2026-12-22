@@ -10,6 +10,7 @@ final class NpcHeldMesh {
     private static final float ART_Y=.00160f;
     private static final Shape[] MODELS=models();
     private NpcHeldMesh(){}
+    interface Sink { void vert(float x,float y,float z,float r,float g,float b); }
 
     private static final class Edge {
         final float ax,ay,bx,by,lo,hi,slope;
@@ -18,7 +19,7 @@ final class NpcHeldMesh {
             lo=Math.min(ax,bx);hi=Math.max(ax,bx);
             slope=hi==lo?0:(by-ay)/(bx-ax);
         }
-        float at(float x){return ay+(x-ax)*slope;}
+        float at(float x){return x==ax?ay:x==bx?by:ay+(x-ax)*slope;}
     }
     private static final class Shape {
         final float[] vertices;
@@ -40,28 +41,57 @@ final class NpcHeldMesh {
                 if(cross>low+.0001f&&cross<high-.0001f)cuts.add(cross);
             }
             Draft d=new Draft(f,w);
+            ArrayList<Float> xs=new ArrayList<>(cuts);
+            ArrayList<ArrayList<Float>> ys=new ArrayList<>(xs.size());
+            // Every slab shares the same vertical partition with its neighbours.
+            // This also prevents a nonlinear depth curve opening a T-junction
+            // when a hole begins/ends at the side of a slab.
+            for(float x:xs){
+                TreeSet<Float> values=new TreeSet<>();
+                for(Edge e:lines)if(e.lo<=x&&x<=e.hi){
+                    if(e.lo==e.hi){values.add(e.ay);values.add(e.by);}
+                    else values.add(e.at(x));
+                }
+                ArrayList<Float> unique=new ArrayList<>(values.size());
+                for(float y:values)if(unique.isEmpty()||y-unique.get(unique.size()-1)>.0001f)unique.add(y);
+                ys.add(unique);
+            }
             ArrayList<Edge> hits=new ArrayList<>(12);
-            float left=cuts.first();
-            for(float right:cuts){
-                if(right-left<.00005f)continue;
-                final float middle=(left+right)*.5f;
+            ArrayList<ArrayList<Interval>> slabs=new ArrayList<>();
+            for(int i=1;i<xs.size();i++){
+                final float left=xs.get(i-1),right=xs.get(i),middle=(left+right)*.5f;
+                ArrayList<Float> ly=ys.get(i-1),ry=ys.get(i);
+                ArrayList<Interval> intervals=new ArrayList<>();slabs.add(intervals);
                 hits.clear();
                 for(Edge e:lines)if(e.lo<middle&&middle<e.hi)hits.add(e);
                 hits.sort(Comparator.comparingDouble(e->e.at(middle)));
                 for(int n=0;n+1<hits.size();n+=2){
                     Edge lo=hits.get(n),hi=hits.get(n+1);
-                    float a=lo.at(left),b=lo.at(right),c=hi.at(right),e=hi.at(left);
-                    // Each side face is the original solid mask, not a rectangle.
                     if(hi.at(middle)-lo.at(middle)<.00005f)continue;
-                    d.quad(left,a,1,right,b,1,right,c,1,left,e,1,0f);
-                    d.quad(left,e,-1,right,c,-1,right,b,-1,left,a,-1,0f);
+                    float a=snap(ly,lo.at(left)),b=snap(ry,lo.at(right)),c=snap(ry,hi.at(right)),e=snap(ly,hi.at(left));
+                    intervals.add(new Interval(a,b,c,e));
+                    // Split the old quad's two triangles only at shared vertical
+                    // boundary points; keep the original diagonal and winding.
+                    d.face(left,right,a,b,c,e,ly,ry);
+                    d.wall(left,a,right,b,band(lo,f));
+                    d.wall(right,c,left,e,band(hi,f));
                 }
-                left=right;
             }
-            // Join equally tapered front/back faces at the shape and at its holes.
-            for(Edge e:lines)if(e.ax!=e.bx||e.ay!=e.by)
-                d.quad(e.ax,e.ay,-1,e.bx,e.by,-1,e.bx,e.by,1,e.ax,e.ay,1,
-                    (e.ay+e.by)*.5f<=f.tipY?.36f:-.36f);
+            // The only exposed vertical walls occur where exactly one adjacent
+            // slab is solid. Build them from the same boundary partition as the
+            // faces, not independent contour chords (which can miss nonlinear relief).
+            for(int i=0;i<xs.size();i++){
+                float x=xs.get(i);ArrayList<Float> yy=ys.get(i);
+                for(int j=1;j<yy.size();j++){
+                    float a=yy.get(j-1),b=yy.get(j),mid=(a+b)*.5f;
+                    boolean fromLeft=i>0&&inside(slabs.get(i-1),mid,false);
+                    boolean fromRight=i<slabs.size()&&inside(slabs.get(i),mid,true);
+                    if(fromLeft==fromRight)continue;
+                    float shade=mid<=f.tipY?.36f:-.36f;
+                    for(Edge e:lines)if(e.lo==x&&e.hi==x&&mid>Math.min(e.ay,e.by)&&mid<Math.max(e.ay,e.by)){shade=band(e,f);break;}
+                    if(fromLeft)d.wall(x,a,x,b,shade);else d.wall(x,b,x,a,shade);
+                }
+            }
             vertices=d.finish();
             pigment=new float[w.skins.length][6];
             for(int i=0;i<w.skins.length;i++){
@@ -73,6 +103,19 @@ final class NpcHeldMesh {
             out[at]=((rgb>>>16)&255)/255f;out[at+1]=((rgb>>>8)&255)/255f;out[at+2]=(rgb&255)/255f;
         }
     }
+    private static final class Interval {
+        final float a,b,c,e;
+        Interval(float a,float b,float c,float e){this.a=a;this.b=b;this.c=c;this.e=e;}
+    }
+    private static boolean inside(ArrayList<Interval> slab,float y,boolean left){
+        for(Interval v:slab)if(left?y>v.a&&y<v.e:y>v.b&&y<v.c)return true;
+        return false;
+    }
+    private static float snap(ArrayList<Float> ys,float y){
+        for(float a:ys)if(Math.abs(a-y)<=.0001f)return a;
+        return y;
+    }
+    private static float band(Edge e,RosterArt.Figure f){return (e.ay+e.by)*.5f<=f.tipY?.36f:-.36f;}
     private static final class Draft {
         private float[] data=new float[1800];
         private int size;
@@ -108,6 +151,24 @@ final class NpcHeldMesh {
             tri(ax,ay,as,bx,by,bs,cx,cy,cs,band);
             tri(ax,ay,as,cx,cy,cs,dx,dy,ds,band);
         }
+        void face(float l,float r,float a,float b,float c,float e,ArrayList<Float> ly,ArrayList<Float> ry){
+            // Positive face: old diagonal (l,a) to (r,c).
+            // Negative face: old diagonal (l,e) to (r,b).
+            float y=b;
+            for(float q:ry)if(q>b&&q<c){
+                tri(l,a,1,r,y,1,r,q,1,0f);tri(l,e,-1,r,q,-1,r,y,-1,0f);y=q;
+            }
+            tri(l,a,1,r,y,1,r,c,1,0f);tri(l,e,-1,r,c,-1,r,y,-1,0f);
+            y=a;
+            for(float q:ly)if(q>a&&q<e){
+                tri(l,y,1,r,c,1,l,q,1,0f);tri(l,y,-1,l,q,-1,r,b,-1,0f);y=q;
+            }
+            tri(l,y,1,r,c,1,l,e,1,0f);tri(l,y,-1,l,e,-1,r,b,-1,0f);
+        }
+        void wall(float ax,float ay,float bx,float by,float band){
+            // Its depth edge shares both vertices of the corresponding face.
+            quad(ax,ay,-1,bx,by,-1,bx,by,1,ax,ay,1,band);
+        }
         float[] finish(){return java.util.Arrays.copyOf(data,size);}
     }
     private static void contour(float[][] polygons,ArrayList<Edge> lines,TreeSet<Float> cuts){
@@ -123,13 +184,13 @@ final class NpcHeldMesh {
     }
     static boolean hasSecond(int slot){return MODELS[slot].twin;}
     static boolean compact(int slot){return MODELS[slot].compact;}
-    static void append(WorldRenderer.Mesh mesh,int slot,int style,float x,float z,float yaw,float bob){
+    static void append(Sink mesh,int slot,int style,float x,float z,float yaw,float bob){
         Shape arm=MODELS[slot];
         float c=(float)Math.cos(Math.toRadians(yaw)),s=(float)Math.sin(Math.toRadians(yaw));
         if(arm.twin)draw(mesh,arm,style,x,z,c,s,-NpcLoadout.HOLD_X,bob+.018f,-.044f,.82f);
         draw(mesh,arm,style,x,z,c,s,NpcLoadout.HOLD_X,bob,0,1f);
     }
-    private static void draw(WorldRenderer.Mesh mesh,Shape arm,int style,float x,float z,float c,float s,
+    private static void draw(Sink mesh,Shape arm,int style,float x,float z,float c,float s,
                              float side,float bob,float toward,float exposure){
         float[] data=arm.vertices,t=arm.pigment[style];
         float sx=x+side*c+toward*s,sz=z-side*s+toward*c;
