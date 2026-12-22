@@ -22,6 +22,10 @@ public final class WorldRenderer implements GLSurfaceView.Renderer {
     private static final int CHUNK = 9;
     private static final float[] DETAILED_RANGE = {4, 7, 13, 21, 33};
     private static final float[] ACTOR_RANGE = {0, 0, 8, 15, 26};
+    // Tiny, far carried props do not need studio bevels. Limit only the prop,
+    // never actor bodies, visibility, contacts, shadows or the spectator overlay.
+    private static final float[] PROP_RANGE={0,0,5.5f,8,11};
+    private static final int[] PROP_BUDGET={0,0,2,3,4};
     private static final float[] FOG_CLOUD = {.35f,.48f,.54f};
     private static final float[] MIST_ORB = {.58f,.78f,.98f};
     private static final float[] RELAY_IDLE = {.46f,.81f,.99f};
@@ -105,13 +109,21 @@ public final class WorldRenderer implements GLSurfaceView.Renderer {
     /** Actual OpenGL work submitted for latest completed frame; counts include actors and effects. */
     public static final class Stats {
         public final int pixelWidth,pixelHeight,triangles,drawCalls,visibleChunks,totalChunks,detailedActors,qualityTier;
+        public final int detailedProps,liteProps,propVertices;
         Stats(int w,int h,int triangles,int calls,int visible,int all,int actors,int tier){
+            this(w,h,triangles,calls,visible,all,actors,tier,0,0,0);
+        }
+        Stats(int w,int h,int triangles,int calls,int visible,int all,int actors,int tier,int hi,int lite,int verts){
             pixelWidth=w;pixelHeight=h;this.triangles=triangles;drawCalls=calls;visibleChunks=visible;totalChunks=all;
-            detailedActors=actors;qualityTier=tier;
+            detailedActors=actors;qualityTier=tier;detailedProps=hi;liteProps=lite;propVertices=verts;
         }
     }
     private volatile Stats latestStats=new Stats(1,1,0,0,0,0,0,0);
     private int frameTriangles,frameCalls;
+    private float[] actorRange2=new float[12];
+    private boolean[] hiProp=new boolean[12];
+    private final int[] bestActor=new int[4];
+    private final float[] bestScore=new float[4];
     public Stats stats(){return latestStats;}
     private final Mesh actors = new Mesh(8 * 14 * 36 * FLOATS);
     private final Mesh softShadows = new Mesh(8 * 26 * FLOATS);
@@ -247,16 +259,14 @@ public final class WorldRenderer implements GLSurfaceView.Renderer {
         actors.reset(); softShadows.reset(); hardShadows.reset(); impulses.reset(); relay.reset();
         buildRelay(frame,tier);
         drawDynamic(relay);
-        for (Game.ActorView actor : frame.actors) {
-            if (!actor.alive) continue;
-            // Do this before generating either geometry or contact shadows. The visible
-            // billow is kept translucent, not used as the only gameplay visual mask.
-            if (smoke.hidesActor(actor.x,actor.z)) continue;
-            float dx = actor.x-frame.x, dz = actor.z-frame.z;
-            if (dx*dx + dz*dz > (sceneFar+1f)*(sceneFar+1f)) continue;
+        int highCount=selectPropDetail(frame,tier,sceneFar,faceX,faceZ,cone),drawnActors=0;
+        actorBuilder.propVertices=0;
+        for(int ai=0;ai<frame.actors.length;ai++){
+            if(actorRange2[ai]<0)continue;
+            Game.ActorView actor=frame.actors[ai];drawnActors++;
             actorBuilder.start(actors,actor.x,0f,actor.z,actor.yaw);
             float detailDistance=ACTOR_RANGE[tier];
-            if(dx*dx+dz*dz<detailDistance*detailDistance){buildActor(actorBuilder,actor);detailed++;}
+            if(actorRange2[ai]<detailDistance*detailDistance){buildActor(actorBuilder,actor,hiProp[ai]);detailed++;}
             else buildActorLite(actorBuilder,actor);
             if(actor.watched)jewel(actors,actor.x,1.83f,actor.z,.105f,.42f,teamColor(actor.team),false);
             if (opts.shadows) {
@@ -301,7 +311,35 @@ public final class WorldRenderer implements GLSurfaceView.Renderer {
         drawEffects(effects,frame,tier,opts.particles,far,sceneFar,haze);
         GLES20.glDisableVertexAttribArray(aPosition);
         GLES20.glDisableVertexAttribArray(aColor);
-        latestStats=new Stats(surfaceW,surfaceH,frameTriangles,frameCalls,visible,chunks.length,detailed,tier);
+        latestStats=new Stats(surfaceW,surfaceH,frameTriangles,frameCalls,visible,chunks.length,detailed,tier,
+            highCount,drawnActors-highCount,actorBuilder.propVertices);
+    }
+
+    // Reuse arrays; at most eleven actors in the ordinary round. The existing
+    // alive/range/smoke decision is made once here, before both mesh and shadow.
+    // A generous horizontal viewing cone only selects detail; it never culls a body.
+    private int selectPropDetail(Game.Frame f,int tier,float sceneFar,float fx,float fz,float cone){
+        int n=f.actors.length;
+        if(n>actorRange2.length){actorRange2=new float[n];hiProp=new boolean[n];}
+        int k=0,limit=PROP_BUDGET[tier];
+        float far2=(sceneFar+1f)*(sceneFar+1f);
+        float near=Math.min(ACTOR_RANGE[tier],PROP_RANGE[tier]/Math.max(.45f,f.zoom)),near2=near*near;
+        for(int i=0;i<n;i++){
+            Game.ActorView a=f.actors[i];hiProp[i]=false;actorRange2[i]=-1;
+            if(!a.alive)continue;
+            float dx=a.x-f.x,dz=a.z-f.z,d2=dx*dx+dz*dz;
+            if(d2>far2||smoke.hidesActor(a.x,a.z))continue;
+            actorRange2[i]=d2;
+            if(limit==0||d2>=near2)continue;
+            if(!a.watched&&d2>.49f&&dx*fx+dz*fz<(float)Math.sqrt(d2)*cone-.63f)continue;
+            float score=a.watched?-1f:d2;
+            if(k==limit&&score>=bestScore[k-1])continue;
+            int pos=Math.min(k,limit-1);
+            while(pos>0&&score<bestScore[pos-1]){bestScore[pos]=bestScore[pos-1];bestActor[pos]=bestActor[pos-1];pos--;}
+            bestScore[pos]=score;bestActor[pos]=i;if(k<limit)k++;
+        }
+        for(int i=0;i<k;i++)hiProp[bestActor[i]]=true;
+        return k;
     }
 
     private static int qualityTier(Settings opts){
@@ -404,7 +442,7 @@ public final class WorldRenderer implements GLSurfaceView.Renderer {
     }
 
     /** Local world props use right-angle boxes, but actors use the exact game-facing yaw. */
-    private static void buildActor(Model m, Game.ActorView a) {
+    private static void buildActor(Model m,Game.ActorView a,boolean detailedProp) {
         float[] team=teamColor(a.team), under=mix(DARK,team,.10f);
         float[] shell=mix(new float[]{.18f,.24f,.27f},team,.52f);
         float[] accent=mix(team,WHITE,bounded(a.hurt,0,1)*.52f),plate=mix(METAL,team,.19f);
@@ -434,7 +472,7 @@ public final class WorldRenderer implements GLSurfaceView.Renderer {
         m.facets(0,1.501f,.008f,.127f,.107f,1.576f,.067f,.065f,shell);
         m.facets(0,1.377f,.097f,.101f,.044f,1.455f,.103f,.040f,under);
         m.box(-.089f,1.410f,.141f,.089f,1.435f,.147f,accent);
-        buildCarried(m,a,shell,under,true);
+        buildCarried(m,a,shell,under,true,detailedProp);
     }
 
     private static void buildActorLite(Model m, Game.ActorView a){
@@ -448,10 +486,10 @@ public final class WorldRenderer implements GLSurfaceView.Renderer {
         m.facets(0,1.21f,-.005f,.119f,.102f,1.55f,.099f,.085f,BLACK_BODY);
         m.box(-.103f,1.395f,.093f,.103f,1.451f,.111f,accent);
         m.box(-.086f,1.007f,-.153f,.086f,1.078f,-.146f,accent);
-        buildCarried(m,a,mix(BLACK_BODY,team,.39f),DARK,false);
+        buildCarried(m,a,mix(BLACK_BODY,team,.39f),DARK,false,false);
     }
 
-    private static void buildCarried(Model m,Game.ActorView a,float[] sleeve,float[] glove,boolean detailed){
+    private static void buildCarried(Model m,Game.ActorView a,float[] sleeve,float[] glove,boolean detailed,boolean highProp){
         float bob=a.stride*.019f;
         boolean second=NpcHeldMesh.hasSecond(a.weapon);
         // Hands anchored against the model, with the opposite arm across longer props.
@@ -464,7 +502,7 @@ public final class WorldRenderer implements GLSurfaceView.Renderer {
             if(detailed)m.bridge(-.225f,1.003f,.153f,.196f,1.113f+bob,.418f,.052f,.050f,sleeve);
             m.box(.181f,1.114f+bob,.381f,.263f,1.205f+bob,.475f,glove);
         }
-        NpcHeldMesh.append(m.mesh,a.weapon,a.weaponSkin,a.x,a.z,a.yaw,bob);
+        m.propVertices+=NpcHeldMesh.append(m.mesh,a.weapon,a.weaponSkin,a.x,a.z,a.yaw,bob,detailed&&highProp);
     }
 
     private void buildRelay(Game.Frame f,int tier){
@@ -727,7 +765,7 @@ public final class WorldRenderer implements GLSurfaceView.Renderer {
     }
 
     private static final class Model {
-        Mesh mesh;
+        Mesh mesh;int propVertices;
         float x,y,z,c,s;
         void start(Mesh mesh,float x,float y,float z,float yaw){
             this.mesh=mesh;this.x=x;this.y=y;this.z=z;

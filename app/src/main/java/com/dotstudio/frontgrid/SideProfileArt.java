@@ -8,6 +8,6 @@ final class SideProfileArt {
     private SideProfileArt(){}
     static void draw(Canvas c,Paint p,int slot,int skin,float left,float top,float width,float height,
                      boolean detail,boolean quiet,boolean silhouette){
-        RosterArt.side(c,p,slot,skin,left,top,width,height,detail,quiet,silhouette);
+        SculptView.card(c,p,slot,skin,left,top,width,height,detail,quiet,silhouette);
     }
 }

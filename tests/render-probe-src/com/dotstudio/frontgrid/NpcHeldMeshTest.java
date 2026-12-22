@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Set;
 
-/** Compare the real 3D submissions against the existing independent flat-art contours. */
+/** Compare the real 3D submissions against the independent screen projection drawn by the production CPU art renderer. */
 public final class NpcHeldMeshTest {
     private static void must(boolean v,String m){if(!v)throw new AssertionError(m);}
     private static boolean contains(float[][] rings,float x,float y){
@@ -56,12 +56,25 @@ public final class NpcHeldMeshTest {
                 Triangle t=new Triangle(first.data,i);
                 if(Math.abs(t.winding)>1e-9f)triangles.add(t);
             }
+            PropSculpt.Model sculpt=PropSculpt.model(slot);
+            int materials=0;boolean[] used=new boolean[12];
+            for(PropSculpt.Face face:sculpt.faces)if(!used[face.material]){used[face.material]=true;materials++;}
+            must(sculpt.solids>=5&&materials>=4,"not a recolored slab: "+f.id);
+            float factor=(NpcLoadout.carryZ(f,f.hi)-NpcLoadout.carryZ(f,f.lo))/(sculpt.xmax-sculpt.xmin);
+            SculptView.Camera camera=SculptView.cardCamera(true);
+            SculptView.Tile tile=SculptView.raster(slot,0,false,true,false,camera,6f);
             long hash=1469598103934665603L;
             int both=0,either=0;
             for(int y=0;y<52;y++)for(int x=0;x<112;x++){
-                float sx=f.lo+(f.hi-f.lo)*(x+.37f)/112,sy=f.top+(f.bottom-f.top)*(y+.39f)/52;
-                boolean drawn=contains(f.outs,sx,sy)!=contains(f.holes,sx,sy),projected=false;
-                float z=NpcLoadout.carryZ(f,sx),h=1.30f-(sy-f.tipY)*.00160f;
+                float sx=sculpt.xmin+(sculpt.xmax-sculpt.xmin)*(x+.37f)/112;
+                float sy=sculpt.ymin+(sculpt.ymax-sculpt.ymin)*(y+.39f)/52;
+                int xx=(int)Math.floor(camera.x(sx,sy,0)*6f-tile.left),yy=(int)Math.floor(camera.y(sx,sy,0)*6f-tile.top);
+                boolean drawn=(tile.image.getPixel(xx,yy)>>>24)>128,projected=false;
+                // Compare precisely the same pixel center; testing the pre-rounded
+                // point against the raster pixel quantizes the two samples differently.
+                sx=camera.anchor+(xx+tile.left+.5f)/tile.scale;
+                sy=-(yy+tile.top+.5f)/tile.scale;
+                float z=NpcLoadout.carryZ(f,f.lo)+(sx-sculpt.xmin)*factor,h=NpcLoadout.TIP_Y+sy*factor;
                 for(Triangle t:triangles)if(t.contains(z,h)){projected=true;break;}
                 if(projected&&drawn)both++;
                 if(projected||drawn)either++;
@@ -71,7 +84,7 @@ public final class NpcHeldMeshTest {
             must(iou>.985f,"rendered shape deviates from "+f.id+" including openings: "+iou);
             must(masks.add(hash),"a generic duplicate replaces "+f.id);
         }
-        System.out.printf("NpcHeldMeshTest: %d distinct world silhouettes, both skins, min catalog-mask IoU %.4f, %d–%d triangles per mesh incl. pairs.%n",
+        System.out.printf("NpcHeldMeshTest: %d distinct world silhouettes, both skins, min world-to-screen mask IoU %.4f, %d–%d triangles per mesh incl. pairs.%n",
             masks.size(),worst,minTriangles,maxTriangles);
     }
 }

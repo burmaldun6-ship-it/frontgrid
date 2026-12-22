@@ -79,7 +79,12 @@ public final class SideProfileProbe {
                 BufferedImage min=card(d[0],d[1],i,0,false,false,false);
                 BufferedImage alt=card(d[0],d[1],i,1,true,Arsenal.ALL[i].supportsQuietModule,false);
                 Bound m=new Bound(min),b=new Bound(alt);m.clear(label);b.clear(label+" skin+module");
-                must(m.aspect()>1.55f&&b.aspect()>1.55f,"side, not a tilted sliver "+label);
+                // Preserve the real proportions of the authored prop instead of stretching
+                // short sidearms to satisfy a long-body aspect ratio. At least one
+                // axis must fill the fit rectangle; clipping checks remain above.
+                float floor=RosterArt.figure(i).compact?1.22f:1.55f;
+                must(m.aspect()>floor&&b.aspect()>floor,"side, not a tilted sliver "+label);
+                must(m.width()>.73f||m.height()>.75f,"model fills the card "+label);
                 must(diff(min,alt)>d[0]*d[1]*.015f,"finish pixels change "+label);
             }
             if(Arsenal.ALL[i].supportsQuietModule){
@@ -95,8 +100,8 @@ public final class SideProfileProbe {
             Bound a=new Bound(card(1377,208,slot,0,false,false,false)),b=new Bound(samples[i]);
             System.out.printf(java.util.Locale.ROOT,"%s: %.1f%% width at 1377×208; %.1f%% at 1377×300; %.2f:1 silhouette.%n",
                 Arsenal.ALL[slot].name,a.width()*100,b.width()*100,b.aspect());
-            float[] classRoom={.37f,.43f,.52f,.47f};
-            must(b.width()>classRoom[i]&&b.width()<.84f&&a.width()>.27f,"prominent owner sample");
+            float[] classRoom={.28f,.43f,.52f,.47f};
+            must(b.width()>classRoom[i]&&b.width()<.84f&&a.width()>(i==0?.19f:.27f)&&(i!=0||(a.height()>.81f&&b.height()>.81f)),"prominent owner sample");
             if(i<3){must(b.r-b.l>prevW+34,"sidearm, compact and rifle do not look all the same length");prevW=b.r-b.l;}
         }
         for(int a=0;a<samples.length;a++)for(int b=a+1;b<samples.length;b++)

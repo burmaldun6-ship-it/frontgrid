@@ -14,4 +14,7 @@ mapfile -t helpers < <(find tests/render-probe-src -type f -name '*.java')
     "$here/NpcHeldSeamTest.java"
 java -cp "$out" com.dotstudio.frontgrid.NpcHeldSeamTest "$@"
 java -cp "$out" com.dotstudio.frontgrid.NpcHeldMeshTest
+if [[ "${1:-}" != --baseline && -f tests/render-probe-src/com/dotstudio/frontgrid/NpcSculptLodTest.java ]];then
+    java -cp "$out" com.dotstudio.frontgrid.NpcSculptLodTest
+fi
 java -cp "$out" com.dotstudio.frontgrid.RendererProbe

@@ -154,17 +154,18 @@ final class GameHud extends View {
         else if(alive&&optic<.994f){
             float focus=frame.aimBlend;
             // Exit the circular sight picture gradually, while leaving its world view untouched.
-            float locX=PropHudPose.x(w,left,focus),locY=PropHudPose.y(h,focus,optic,reflex);
+            float locX=PropHudPose.x(w,left,focus),locY=PropHudPose.y(h,focus,optic,reflex)
+                    -RifleOpticArt.mountLift(w,h,reflex,focus,game.weapon,s.quietModule.installed());
             float recoil=Math.min(1,s.viewKick*1.12f);
             float walkBob=(s.actors[0].grounded&&Math.abs(str())+Math.abs(walk())>.15f)?(float)Math.sin(s.foot*9f)*3.3f*(1-.64f*focus):0;
             Arsenal.drawHeld(c,weaponPaint,game.weapon,game.skin,locX+walkBob,locY+Math.abs(walkBob)*.75f,
                     PropHudPose.scale(w,h,focus),recoil,rel,game.settings.detail,
                     s.shotLife>.057f&&(game.settings.particles||s.lastPlayerShotQuiet),
                     s.quietModule.installed(),s.quietModule.transition(),s.quietModule.progress(),focus,left);
+            if(reflex>.002f)rifleArt.drawMounted(c,w,h,reflex,focus,game.weapon,left,walkBob,recoil,rel,s.quietModule.installed());
         }
         if(optic>.002f)
             scopeArt.draw(c,w,h,game.settings.fov,frame.zoom,frame.aimBlend,frame.reticleX,frame.reticleY,optic);
-        if(reflex>.002f)rifleArt.draw(c,w,h,reflex,frame.aimBlend);
         if(alive&&s.damageLife>.002f)drawDamage(c,s.damageLife);
         drawScore(c,s,frame);
         int mapDraw=beginControl(c,MAP);

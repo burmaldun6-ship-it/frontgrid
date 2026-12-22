@@ -44,16 +44,16 @@ details{border-top:1px solid var(--line);padding-top:10px;margin-top:10px;color:
 <div class="controls">
 <div class="field"><label for="view">Вид</label><select id="view"><option value="orbit">Свободная орбита · 3D</option><option value="card">Профиль · арсенал</option><option value="hip">В руках · от бедра</option><option value="ads">В руках · прицел</option></select></div>
 <div class="field"><label for="skin">Отделка</label><select id="skin"></select></div>
-<div class="field"><label for="material">Материал 3D</label><select id="material"><option value="paint">Рисунок арсенала</option><option value="npc">Цвет в мире NPC</option><option value="mask">Силуэт</option><option value="wire">Сетка</option></select></div>
+<div class="field"><label for="material">Материал 3D</label><select id="material"><option value="paint">Материал и фактура</option><option value="npc">Игровые цвета NPC</option><option value="mask">Силуэт</option><option value="wire">Сетка</option></select></div>
 <div class="field"><label for="quality">Качество</label><select id="quality"></select></div></div>
 <div class="toolbar"><button id="compare" aria-pressed="false">Сравнить A / B</button><button id="projection" aria-pressed="true" title="Ортографическая или перспективная камера">Перспектива</button>
 <span class="sep"></span><button class="step" id="rotateLeft" title="Повернуть влево" aria-label="Повернуть влево">↶</button><button class="step" id="rotateRight" title="Повернуть вправо" aria-label="Повернуть вправо">↷</button>
 <button class="step" id="zoomOut" aria-label="Отдалить" title="Отдалить">−</button><button class="step" id="zoomIn" aria-label="Приблизить" title="Приблизить">+</button>
 <button id="reset" title="Исходный ракурс и масштаб">Сброс вида</button><button id="shot">Снимок PNG ↓</button></div>
 <div id="notice" role="status" aria-live="polite"></div><details><summary>Что именно я вижу?</summary>
-<p><b>3D:</b> геометрия предметов у NPC из игрового рендера. «Цвет в мире NPC» использует исходные цвета вершин без тумана карты. «Рисунок арсенала» переносит игровую боковую роспись на эти грани только для осмотра: в матче на NPC такого подробного рисунка нет.</p>
-<p><b>Профиль и вид в руках:</b> кадры отдельного игрового Canvas-рендера на нейтральном фоне. Ракурс, поза и оптические накладки соответствуют этим состояниям, но кадры не сняты на Android. В полном оптическом прицеле у снайперских предметов корпус штатно скрыт. Чтобы посмотреть отделку, переключитесь на «От бедра».</p>
+<p><b>3D:</b> геометрия предметов у NPC из игрового рендера. «Игровые цвета NPC» использует исходные цвета вершин без тумана карты. «Материал и фактура» показывает волокна, насечку и рисунок выбранной отделки по тем же координатам и формулам, что в игровом арсенале. На двух нижних пресетах фактура отключена.</p>
+<p id="viewInfo"><b>Профиль и вид в руках:</b> кадры игрового Canvas-рендера с той же сеткой на нейтральном фоне. Ракурс, поза и оптические накладки соответствуют этим состояниям, но кадры не сняты на Android. В полном оптическом прицеле у снайперских предметов корпус штатно скрыт. Чтобы посмотреть отделку, переключитесь на «От бедра».</p>
 <p><b>Управление:</b> тяните мышью или пальцем, нажимайте стрелки, меняйте масштаб колесом или кнопками. В сравнении обе отделки движутся одной камерой. «Снимок PNG» сохраняет текущий кадр вместе с подписями. Нижние два пресета используют упрощённые детали рисунка, как в игре; эффекты карты и игровая частота кадров здесь не моделируются.</p></details>
-</section></main><footer class="foot"><span>FRONTGRID / MODEL STUDIO · 01</span><span>48 ФОРМ · 96 ОТДЕЛОК</span></footer>
+</section></main><footer class="foot"><span id="edition">FRONTGRID / MODEL STUDIO · 03</span><span>48 ФОРМ · 96 ОТДЕЛОК</span></footer>
 </div><script type="application/json" id="catalog">/*@catalog*/</script><script>/*@renderer.js*/</script><script>/*@app.js*/</script>
 </body></html>

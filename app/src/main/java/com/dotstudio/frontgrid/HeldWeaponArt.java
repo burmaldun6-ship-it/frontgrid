@@ -63,14 +63,14 @@ final class HeldWeaponArt {
             |((g+Math.round(((b>>8&255)-g)*f))<<8)|(k+Math.round(((b&255)-k)*f));
     }
 
-    private static final class Frame implements RosterArt.Project {
+    private static final class Frame {
         Canvas c;Paint p;
         final Path path=new Path();
         Form f;
         RosterArt.Figure figure;
         StudioPropProfiles.Shape studio;
         float aim,length,ox,oy,bias,dx,dy,pitch,roll,spread;
-        boolean detail;
+        boolean detail; int pair; SculptView.Camera camera;
         void bind(Canvas c,Paint p,Form f,RosterArt.Figure figure,float aim,boolean detail){
             this.c=c;this.p=p;this.f=f;this.aim=aim;this.detail=detail;
             this.figure=figure;studio=StudioPropProfiles.of(figure);
@@ -78,44 +78,15 @@ final class HeldWeaponArt {
             float compact=Math.max(0,218f-length);
             // Three-quarter hip view gives the stylized hull room to read. Smoothly approach the
             // established ADS nose pose instead of swinging the marker or camera with the prop.
-            ox=lerp(24,0,aim);oy=lerp(-106f-compact*.27f,-75f-compact*.76f,aim);
-            if(figure.compact)oy-=19f;
-            dx=lerp(-studio.yaw-compact*.0010f,-.015f,aim);dy=lerp(-studio.rise,-.84f,aim);
-            roll=lerp(.30f+(studio.relief-1)*.33f,.025f,aim);
-            pitch=lerp(1.13f,.98f,aim);spread=lerp(1.32f,1.12f,aim);
+            ox=lerp(55,0,aim);oy=lerp(-151f-compact*.26f,-162f-compact*.44f,aim);
+            pair=0;camera=SculptView.hip(figure.slot,aim,length,0);
         }
-        // Continuous projected depth. The rail spine stays at its established forward endpoint
-        // in full ADS; the hip-side pane and width remain genuinely foreshortened.
-        float taper(float z){return 1f/(1f+z/(length+62f)*lerp(.31f,.29f,aim));}
-        float axis(float z){return lerp(taper(z),1f,.30f+.70f*aim);}
-        float artZ(float planeX){
-            float q=(planeX-figure.lo)/(figure.hi-figure.lo);
-            float seat=figure.compact?.065f:.185f;
-            return length*(q-seat)/(1f-seat);
-        }
-        float artY(float planeY){
-            float hip=1f-aim;
-            float side=figure.compact?.69f:.59f;
-            float relief=side+(.09f+.23f*(studio.relief-1f))*hip;
-            return f.lift*.28f-(planeY-figure.tipY)*relief;
-        }
-        float artWidth(float z,float side){
-            float a=unit(z/length);
-            float span=lerp(f.baseSpan*.64f,f.noseSpan*.67f,a*a);
-            if(figure.compact)span+=4.5f;
-            return span*lerp(studio.mass(a),1f,.34f*aim)*side;
-        }
-        @Override public float imageX(float px,float py,float side){
-            float z=artZ(px);return x(artWidth(z,side),artY(py),z);
-        }
-        @Override public float imageY(float px,float py,float side){
-            float z=artZ(px);return y(artWidth(z,side),artY(py),z);
-        }
+        float imageX(float px,float py,float side){return ox+camera.x(px,py,side);}
+        float imageY(float px,float py,float side){return oy+camera.y(px,py,side);}
         void drawBody(Arsenal.Skin skin,boolean echo){
-            RosterArt.held(c,p,figure,this,skin,detail,echo);
+            int style=Arsenal.ALL[figure.slot].skins[1]==skin?1:0;
+            SculptView.held(c,figure.slot,style,aim,length,pair,detail,echo,ox,oy);
         }
-        float x(float x,float y,float z){return ox+bias+dx*z*axis(z)+(x*spread+y*lerp(.135f,0,aim))*taper(z);}
-        float y(float x,float y,float z){return oy+dy*z*axis(z)+(x*roll-y*pitch)*taper(z);}
         void ink(int colour){p.setStyle(Paint.Style.FILL);p.setColor(colour);}
         void open(float x,float y){path.rewind();path.moveTo(x,y);}
         void v(float x,float y){path.lineTo(x,y);}
@@ -175,7 +146,10 @@ final class HeldWeaponArt {
         Arsenal.Skin s=w.skins[skin];
         Frame v=FRAMES.get();
         aim=unit(aim);
-        v.bind(c,p,f,RosterArt.figure(slot),aim,detail);
+        // Looking down the sights and reloading have different *art* poses: turn
+        // the body back into view instead of translating a narrow end-on sliver.
+        float reset=(float)Math.sin(unit(reload)*Math.PI);
+        v.bind(c,p,f,RosterArt.figure(slot),aim*(1-.76f*reset),detail);
         boolean duo=f.shape==DUO;
         final boolean aa=p.isAntiAlias();
         final int color=p.getColor();
@@ -187,7 +161,6 @@ final class HeldWeaponArt {
         if(!w.supportsQuietModule)transition=QuietModuleState.IDLE;
         if((quiet||transition!=QuietModuleState.IDLE)&&aim>.1f)v.oy+=12f*aim;
         float pose=QuietModuleArt.pose(transition,progress);
-        float reset=(float)Math.sin(unit(reload)*Math.PI);
         float bump=unit(kick);
         float rear=10+Math.min(16,w.kickPitch*4.4f);
         float twitch=(f.flag%5-2)*1.5f;
@@ -202,10 +175,10 @@ final class HeldWeaponArt {
             dual(v,s,reset);
         }else{
             RosterArt.Figure shape=v.figure;
-            float mX=v.imageX(shape.gripX,shape.gripY,.74f)+2,mY=v.imageY(shape.gripX,shape.gripY,.74f)+13;
-            final boolean support=f.grip>0;
-            float oX=v.imageX(shape.supportX,shape.supportY,-.58f)-reset*4;
-            float oY=v.imageY(shape.supportX,shape.supportY,-.58f)+15+reset*5;
+            float mX=v.imageX(SculptView.gripX(slot),SculptView.handY(slot,false),-2.7f)+2,mY=v.imageY(SculptView.gripX(slot),SculptView.handY(slot,false),-2.7f)+11;
+            final boolean support=f.grip>0&&SculptView.SUPPORT[slot]>0;
+            float oX=v.imageX(SculptView.SUPPORT[slot],SculptView.handY(slot,true),2)-reset*4;
+            float oY=v.imageY(SculptView.SUPPORT[slot],SculptView.handY(slot,true),2)+15+reset*5;
             if(support)sleeve(v,oX,oY,true,false,false);
             sleeve(v,mX,mY,false,false,false);
             v.drawBody(s,false);
@@ -214,9 +187,9 @@ final class HeldWeaponArt {
         }
 
         // Re-anchor the unchanged effects and digital capsule to the rendered nose and axis.
-        float top=f.lift*.28f;
-        float tipX=v.x(0,top,f.length),tipY=v.y(0,top,f.length);
-        float beforeX=v.x(0,top,f.length-10),beforeY=v.y(0,top,f.length-10);
+        float end=PropSculpt.model(slot).xmax;
+        float tipX=v.imageX(end,0,0),tipY=v.imageY(end,0,0);
+        float beforeX=v.imageX(end-5,0,0),beforeY=v.imageY(end-5,0,0);
         float angle=(float)Math.toDegrees(Math.atan2(tipX-beforeX,beforeY-tipY));
         c.save();c.translate(tipX,tipY);c.rotate(angle);
         if(quiet||transition!=QuietModuleState.IDLE)
@@ -239,12 +212,13 @@ final class HeldWeaponArt {
             v.ox=ox+sign*gap;
             v.length=left?length*.92f:length;
             v.dx=dx-sign*sway;
-            float mX=v.imageX(v.figure.gripX,v.figure.gripY,sign*.59f);
-            float mY=v.imageY(v.figure.gripX,v.figure.gripY,sign*.59f)+13+(left?reset*5:0);
+            v.pair=left?-1:1;v.camera=SculptView.hip(v.figure.slot,v.aim,v.length,v.pair);
+            float mX=v.imageX(SculptView.gripX(v.figure.slot),SculptView.handY(v.figure.slot,false),sign*2.7f);
+            float mY=v.imageY(SculptView.gripX(v.figure.slot),SculptView.handY(v.figure.slot,false),sign*2.7f)+13+(left?reset*5:0);
             sleeve(v,mX,mY,left,true,false);
             v.drawBody(s,left);
             sleeve(v,mX,mY,left,true,true);
         }
-        v.ox=ox;v.length=length;v.dx=dx;
+        v.ox=ox;v.length=length;v.dx=dx;v.pair=0;v.camera=SculptView.hip(v.figure.slot,v.aim,length,0);
     }
 }

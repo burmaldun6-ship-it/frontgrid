@@ -16,6 +16,17 @@ function modelMesh(item){
  const x=item.mesh,uv=new Uint16Array(bytes(x.u).buffer);
  const m={pos:new Float32Array(bytes(x.p).buffer),uv:Float32Array.from(uv,k=>k/65535),rgb:[bytes(x.a),bytes(x.b)],idx:new Uint16Array(bytes(x.i).buffer),kind:bytes(x.k)};
  if(m.idx.length!==3*m.kind.length||m.pos.length!==m.rgb[0].length||m.pos.length!==m.rgb[1].length)throw Error("Некорректный блок модели: "+item.id);
+ if(x.m){
+  m.surfaceUV=new Float32Array(bytes(x.su).buffer);m.material=bytes(x.m);
+  m.flat=[bytes(x.f0),bytes(x.f1)];
+  if(x.h0||x.h1)m.high=[bytes(x.h0),bytes(x.h1)];
+  m.finishes=item.skins.map(v=>({pattern:v.pattern,accent:Number.parseInt(v.accent.slice(1),16)}));
+  if(!m.material.length||m.surfaceUV.length*3!==m.pos.length*2||m.kind.length%m.material.length||
+     (m.kind.length/m.material.length!==1&&m.kind.length/m.material.length!==2)||
+     m.flat.some(v=>v.length!==m.material.length*3)||(m.high&&m.high.some(v=>v.length!==m.pos.length))||
+     m.finishes.length!==2||m.finishes.some(v=>!Number.isInteger(v.pattern)||!Number.isFinite(v.accent)))
+     throw Error("Некорректная отделка: "+item.id);
+ }
  meshes.set(item.id,m);return m;
 }
 function makeCanvas(w,h){let c=document.createElement("canvas");c.width=w;c.height=h;return c;}
@@ -44,16 +55,17 @@ async function texture(ref){
 function selections(s){
  const item=map.get(s.id);if(!item)throw Error("Неизвестный предмет: "+s.id);
  const skin=item.skins[s.skin===1?1:0],q=db.quality[lim(s.quality|0,0,db.quality.length-1)];
- return {item,skin,q,views:skin.art[q.detail?1:0]};
+ return {item,skin,q,views:skin.art?skin.art[q.detail?1:0]:null};
 }
 async function prepare(s){
  const {item,skin,q,views}=selections(s);
- if(s.view==="orbit")return {mesh:modelMesh(item),tex:s.material==="paint"?await texture(views.face):null,skin,q};
+ if(s.view==="orbit")return {mesh:modelMesh(item),tex:null,skin,q};
+ if(!views)throw Error("Этот ракурс есть в полной офлайн-студии.");
  return {ref:await art(views[s.view]),skin,q};
 }
 // Draw the same foreground from user UI, review sheet, and automated regression.
 function drawArt(g,rect,s,a){
- if(s.view==="orbit")return renderProp(g,rect,a.mesh,s.skin,a.tex,{...s,mode:s.material,scale:a.q.scale});
+ if(s.view==="orbit")return renderProp(g,rect,a.mesh,s.skin,a.tex,{...s,mode:s.material,scale:a.q.scale,detail:!!a.q.detail});
  const r=a.ref;const fit=Math.min(rect.w/r.w,rect.h/r.h),x=rect.x+(rect.w-r.w*fit)/2,y=rect.y+(rect.h-r.h*fit)/2;
  g.imageSmoothingEnabled=true;g.imageSmoothingQuality="high";
  g.drawImage(r.im,x+r.x*fit,y+r.y*fit,r.im.width*fit,r.im.height*fit);
@@ -77,7 +89,7 @@ function stageBase(g,x,y,w,h,split=0){
 }
 function text(g,str,x,y,col,size,max){g.fillStyle=col;g.font=size+"px ui-monospace, SFMono-Regular, Consolas, monospace";g.fillText(str,x,y,max);}
 const viewNames={orbit:"ОРБИТА / 3D",card:"АРСЕНАЛ / ПРОФИЛЬ",hip:"В РУКАХ / ОТ БЕДРА",ads:"В РУКАХ / ПРИЦЕЛ"};
-const matNames={paint:"РОСПИСЬ",npc:"ЦВЕТ NPC",mask:"СИЛУЭТ",wire:"СЕТКА"};
+const matNames={paint:"МАТЕРИАЛ И ФАКТУРА",npc:"ИГРОВЫЕ ЦВЕТА",mask:"СИЛУЭТ",wire:"СЕТКА"};
 function paintPanel(g,r,s,a,crowded){
  g.save();g.beginPath();g.rect(r.x,r.y,r.w,r.h);g.clip();stageBase(g,r.x,r.y,r.w,r.h);
  const pad=r.w<265?9:15,head=r.h<180?19:31,foot=r.h<180?19:30;
@@ -171,6 +183,12 @@ $("shot").onclick=async()=>{
  const name="Frontgrid-"+it.id+"-"+s.view+"-"+(s.compare?"AB":s.skin?"B":"A")+".png",url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),12000);$("notice").textContent="Снимок: "+name;
  },"image/png");
 };
+if(db.orbitOnly){
+ for(const op of Array.from($("view").options))if(op.value!=="orbit")op.remove();
+ $("view").disabled=true;
+ $("viewInfo").textContent="Компактная версия: вся коллекция, обе отделки и свободная 3D-камера. Кадры арсенала и позы в руках доступны в полной версии.";
+ $("edition").textContent="FRONTGRID / MODEL STUDIO · 3D";
+}
 roster();controls();request();
 if(typeof ResizeObserver!=="undefined"){const observer=new ResizeObserver(()=>request());observer.observe(cv);}else window.addEventListener("resize",request);
 })();

@@ -28,7 +28,11 @@ public final class NpcHeldSeamTest {
         int meshes=0,triangles=0,odd=0,nonmanifold=0,uncoveredEdges=0,uncoveredSamples=0,testedSamples=0,affected=0,apertures=0;
         double max=0;String worst="none";
         for(int slot=0;slot<Arsenal.ALL.length;slot++){
-            RosterArt.Figure f=RosterArt.figure(slot);apertures+=f.holes.length;
+            RosterArt.Figure f=RosterArt.figure(slot);if(!baseline){
+                try{Class<?> cls=Class.forName("com.dotstudio.frontgrid.PropSculpt");
+                    Object m=cls.getDeclaredMethod("model",int.class).invoke(null,slot);apertures+=m.getClass().getDeclaredField("solids").getInt(m);
+                }catch(ReflectiveOperationException ex){throw new AssertionError(ex);}
+            }
             WorldRenderer.Mesh mesh=new WorldRenderer.Mesh(2048);
             NpcHeldMesh.append(mesh,slot,0,0,0,0,0);
             ArrayList<E> edges=new ArrayList<>();Map<String,Integer> counts=new HashMap<>();
@@ -58,7 +62,7 @@ public final class NpcHeldSeamTest {
             if(gap)affected++;
             meshes++;
         }
-        System.out.printf("NpcHeldSeamTest: %d models, %d aperture contours, %d primary triangles; %d odd-incidence geometric edges, %d edges incident to >2 triangles, %d unmatched-edge samples; %d uncovered edges / %d uncovered samples (>1e-6), %d affected models, max nearest-other-edge gap %.9f (%s).%n",
+        System.out.printf("NpcHeldSeamTest: %d models, %d authored exterior solids, %d primary triangles; %d odd-incidence geometric edges, %d edges incident to >2 triangles, %d unmatched-edge samples; %d uncovered edges / %d uncovered samples (>1e-6), %d affected models, max nearest-other-edge gap %.9f (%s).%n",
             meshes,apertures,triangles,odd,nonmanifold,testedSamples,uncoveredEdges,uncoveredSamples,affected,max,worst);
         if(!baseline&&(odd!=0||uncoveredEdges!=0))throw new AssertionError("mesh has edges without a matching geometric incidence");
     }

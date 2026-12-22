@@ -9,12 +9,27 @@ def b64(b):
     return base64.b64encode(b).decode("ascii")
 
 def indexed(path):
-    raw=path.read_bytes()
+    # mesh.bin always contains the actual vertex stream used by NPC rendering.
+    # An older export has no FGF1 companion: preserve its original packing byte
+    # for byte. The sidecar carries true per-face material + UV for the new art.
+    path=Path(path);raw=path.read_bytes()
     n,twin=struct.unpack_from(">I?",raw)
-    assert n>0 and n%3==0 and n*(12+6)+5==len(raw)
+    if n<=0 or n%3 or n*18+5!=len(raw):raise ValueError(f"Bad vertex stream: {path}")
     vertices=list(struct.iter_unpack(">fff6B",raw[5:]))
-    count=n//(2 if twin else 1); assert count%3==0
+    count=n//(2 if twin else 1)
+    if count%3:raise ValueError("unpaired prop geometry")
+    finish_file=path.with_name("finish.bin");faces=None
+    if finish_file.is_file():
+        f=finish_file.read_bytes()
+        if len(f)<8:raise ValueError("truncated FGF1 surface")
+        magic,nt=struct.unpack_from(">4sI",f)
+        if magic!=b"FGF1" or nt!=count//3 or len(f)!=8+31*nt:
+            raise ValueError(f"surface does not match NPC stream: {path}")
+        faces=list(struct.iter_unpack(">7B6f",f[8:]))
+        if any(v[0]>11 or not all(math.isfinite(x) for x in v[7:]) for v in faces):
+            raise ValueError("invalid illustration material/UV")
     pos=bytearray();uv=bytearray();rgb0=bytearray();rgb1=bytearray()
+    surfaceuv=bytearray();high0=bytearray();high1=bytearray()
     indices=bytearray();kind=bytearray();unique={}
     for begin in range(0,n,count):
         chunk=vertices[begin:begin+count]
@@ -26,17 +41,34 @@ def indexed(path):
             tri=chunk[offset:offset+3]
             face=all(v[0]>cx for v in tri) or all(v[0]<cx for v in tri)
             kind.append((2 if twin and begin==0 else 1) if face else 0)
-            for x,y,z,*rgb in tri:
+            for j,(x,y,z,*rgb) in enumerate(tri):
                 u=round((z-mn[2])/(mx[2]-mn[2])*65535);v=round((mx[1]-y)/(mx[1]-mn[1])*65535)
                 q=struct.pack("<3f2H6B",x,y,z,u,v,*rgb)
+                if faces is not None:
+                    # Preserve UV exactly as calculated by the Java shader, including
+                    # the different top-face projection at vertical/horizontal seams.
+                    t=faces[offset//3];q+=struct.pack("<ff",t[7+2*j],t[8+2*j])
+                    if twin:q+=bytes(vertices[count+offset+j][3:])
                 if q not in unique:
-                    unique[q]=len(unique);pos+=q[:12];uv+=q[12:16];rgb0+=q[16:19];rgb1+=q[19:22]
+                    key=len(unique)
+                    if key>65535:raise ValueError("mesh exceeds 16-bit index space")
+                    unique[q]=key;pos+=q[:12];uv+=q[12:16];rgb0+=q[16:19];rgb1+=q[19:22]
+                    if faces is not None:
+                        surfaceuv+=q[22:30]
+                        if twin:high0+=q[30:33];high1+=q[33:36]
                 indices+=struct.pack("<H",unique[q])
-    assert len(unique)<=65535 and len(kind)*6==len(indices) and 1 in kind and 0 in kind
+    assert len(kind)*6==len(indices) and 1 in kind and 0 in kind
     assert (2 in kind)==twin
-    return dict(p=b64(pos),u=b64(uv),a=b64(rgb0),b=b64(rgb1),i=b64(indices),k=b64(kind),tri=len(kind))
+    out=dict(p=b64(pos),u=b64(uv),a=b64(rgb0),b=b64(rgb1),i=b64(indices),k=b64(kind),tri=len(kind))
+    if faces is not None:
+        # The second instance shares the material and flat-colour arrays.
+        out.update(su=b64(surfaceuv),m=b64(bytes(v[0] for v in faces)),
+                   f0=b64(bytes(k for v in faces for k in v[1:4])),
+                   f1=b64(bytes(k for v in faces for k in v[4:7])))
+        if twin:out.update(h0=b64(high0),h1=b64(high1))
+    return out
 
-def pack(src: Path, dest: Path):
+def pack(src: Path, dest: Path, orbit_only=False):
     if not features.check("webp"):raise RuntimeError("Pillow with lossless WebP support required")
     root=Path(__file__).parent
     data=json.loads((src/"catalog.json").read_text())
@@ -72,13 +104,19 @@ def pack(src: Path, dest: Path):
         return base,reference((w,h,0,0,-1,base,tuple(patches)))
     for item in data["items"]:
         d=src/item["id"];item["mesh"]=indexed(d/"mesh.bin")
+        has_surface="m" in item["mesh"]
+        if any(("pattern" in skin)!=has_surface for skin in item["skins"]):
+            raise ValueError(f"mismatched surface/finish metadata for {item['id']}")
+        if has_surface and any(not isinstance(skin["pattern"],int) or len(skin["accent"])!=7 for skin in item["skins"]):
+            raise ValueError(f"bad finish metadata for {item['id']}")
+        if orbit_only:continue
         for j,s in enumerate(item["skins"]):
             s["art"]=[{},{}]
-            for v in ("face","card","hip","ads"):
+            for v in ("card","hip","ads"):
                 with Image.open(d/f"{v}l{j}.png") as low,Image.open(d/f"{v}h{j}.png") as high:
                     a,b=layers(low.convert("RGBA"),high.convert("RGBA"))
                 s["art"][0][v]=a;s["art"][1][v]=b
-    data.update(refs=refs,atlas=atlas,v=1)
+    data.update(refs=refs,atlas=atlas,v=3,orbitOnly=bool(orbit_only))
     if len(data["items"])!=48 or len({i["id"] for i in data["items"]})!=48:raise ValueError("catalog identity")
     template=(root/"web"/"studio.html").read_text()
     for path in ("renderer.js","app.js"):
@@ -88,4 +126,7 @@ def pack(src: Path, dest: Path):
     dest.parent.mkdir(parents=True,exist_ok=True)
     temp=dest.with_name(dest.name+".part");temp.write_text(template,encoding="utf-8");os.replace(temp,dest)
     print(f"{dest}: {dest.stat().st_size:,} bytes; {len(data['items'])} meshes; {len(atlas)} distinct lossless paintings.")
-if __name__=="__main__":pack(Path(sys.argv[1]),Path(sys.argv[2]))
+if __name__=="__main__":
+    if len(sys.argv) not in (3,4) or (len(sys.argv)==4 and sys.argv[3]!="--orbit-only"):
+        raise SystemExit("usage: pack.py EXPORT_DIRECTORY OUTPUT.html [--orbit-only]")
+    pack(Path(sys.argv[1]),Path(sys.argv[2]),len(sys.argv)==4)

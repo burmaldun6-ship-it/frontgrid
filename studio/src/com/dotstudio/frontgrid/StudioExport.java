@@ -40,6 +40,28 @@ public final class StudioExport {
             }
         }
     }
+    // Sidecar deliberately leaves mesh.bin byte-for-byte compatible with older
+    // studio readers and the world renderer. One copy of the artist coordinates is
+    // sufficient for both instances of a paired prop.
+    private static void writeColor(DataOutputStream out,int rgb)throws IOException{
+        out.writeByte(rgb>>>16);out.writeByte(rgb>>>8);out.writeByte(rgb);
+    }
+    private static void finish(Path dir,int slot)throws IOException{
+        PropSculpt.Model m=PropSculpt.model(slot);
+        try(DataOutputStream out=new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(dir.resolve("finish.bin"))))){
+            out.writeInt(0x46474631); // FGF1
+            out.writeInt(m.faces.length);
+            for(int i=0;i<m.faces.length;i++){
+                PropSculpt.Face f=m.faces[i];out.writeByte(f.material);
+                writeColor(out,m.flat[0][i]);writeColor(out,m.flat[1][i]);
+                for(PropSculpt.Pt p:new PropSculpt.Pt[]{f.a,f.b,f.c}){
+                    float u=SculptFinish.u(m,p),v=SculptFinish.v(m,f,p);
+                    if(!Float.isFinite(u)||!Float.isFinite(v))throw new IOException("Invalid illustration coordinate "+slot);
+                    out.writeFloat(u);out.writeFloat(v);
+                }
+            }
+        }
+    }
     private interface Painter {void draw(Canvas c,Paint p);}
     private static void image(Path out,int w,int h,Painter painter)throws IOException{
         BufferedImage im=new BufferedImage(w,h,BufferedImage.TYPE_INT_ARGB);
@@ -56,21 +78,15 @@ public final class StudioExport {
         float optic=ScopeArt.amount(precision,focus),reflex=RifleOpticArt.amount(RifleOpticArt.supports(gun),focus,0);
         float zoom=AimTuning.zoom(focus);
         c.save();c.scale(s,s);
-        if(optic<.994f)Arsenal.drawHeld(c,p,slot,style,PropHudPose.x(w,false,focus),PropHudPose.y(h,focus,optic,reflex),
+        if(optic<.994f)Arsenal.drawHeld(c,p,slot,style,PropHudPose.x(w,false,focus),PropHudPose.y(h,focus,optic,reflex)-RifleOpticArt.mountLift(w,h,reflex,focus,slot,false),
                 PropHudPose.scale(w,h,focus),0,0,detail,false,false,0,0,focus);
         if(optic>.002f)new ScopeArt().draw(c,w,h,76,zoom,focus,.65f,.57f,optic);
-        if(reflex>.002f)new RifleOpticArt().draw(c,w,h,reflex,focus);
+        if(reflex>.002f)new RifleOpticArt().drawMounted(c,w,h,reflex,focus,slot,false,0,0,0,false);
         ReticleArt.draw(c,p,w*.5f,h*.5f,w,h,76,zoom,focus,precision,.65f,.57f,false,reflex);
         c.restore();
     }
     private static void paintings(Path d,int slot,int style,boolean detail)throws IOException{
         String tag=(detail?"h":"l")+style;
-        RosterArt.Figure f=RosterArt.figure(slot);
-        int faceW=544,faceH=Math.max(2,Math.round(faceW*(f.bottom-f.top)/(f.hi-f.lo)));
-        image(d.resolve("face"+tag+".png"),faceW,faceH,(c,p)->{
-            c.scale(faceW/(f.hi-f.lo),faceH/(f.bottom-f.top));c.translate(-f.lo,-f.top);
-            RosterArt.paintStudioFace(c,p,slot,style,detail);
-        });
         image(d.resolve("card"+tag+".png"),800,300,(c,p)->Arsenal.drawHeldPreview(c,p,slot,style,0,0,800,300,detail,false));
         image(d.resolve("hip"+tag+".png"),960,520,(c,p)->gameView(c,p,slot,style,960,520,0,detail));
         image(d.resolve("ads"+tag+".png"),960,520,(c,p)->gameView(c,p,slot,style,960,520,1,detail));
@@ -86,16 +102,16 @@ public final class StudioExport {
         }
         for(int i=0;i<Arsenal.ALL.length;i++){
             Arsenal.Weapon item=Arsenal.ALL[i];Path d=Files.createDirectories(root.resolve(item.id));
-            mesh(d,i);ArrayList<String> skins=new ArrayList<>();
+            mesh(d,i);finish(d,i);ArrayList<String> skins=new ArrayList<>();
             for(int j=0;j<item.skins.length;j++){
                 Arsenal.Skin skin=item.skins[j];
-                skins.add("{\"name\":"+q(skin.name)+",\"base\":"+q(col(skin.base))+",\"accent\":"+q(col(skin.accent))+"}");
+                skins.add("{\"name\":"+q(skin.name)+",\"base\":"+q(col(skin.base))+",\"accent\":"+q(col(skin.accent))+",\"pattern\":"+skin.pattern+"}");
                 paintings(d,i,j,false);paintings(d,i,j,true);
             }
             items.add("{\"id\":"+q(item.id)+",\"name\":"+q(item.name)+",\"group\":"+q(Arsenal.GROUP_LABELS[item.group])+
                 ",\"skins\":["+String.join(",",skins)+"]}");
         }
         Files.writeString(root.resolve("catalog.json"),"{\"quality\":["+String.join(",",scales)+"],\"items\":["+String.join(",",items)+"]}",StandardCharsets.UTF_8);
-        System.out.println("Exported "+items.size()+" production meshes × two finishes; both detail levels, four art passes.");
+        System.out.println("Exported "+items.size()+" production meshes × two finishes; both detail levels, card / hip / ADS game views.");
     }
 }

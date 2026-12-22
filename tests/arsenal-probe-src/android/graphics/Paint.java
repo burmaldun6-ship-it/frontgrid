@@ -7,7 +7,9 @@ public class Paint {
     public static final int ANTI_ALIAS_FLAG=1;
     private Style style=Style.FILL;
     private Cap cap=Cap.BUTT;
-    private boolean aa;
+    private boolean aa,filter;
+    public void setFilterBitmap(boolean v){filter=v;}
+    public boolean isFilterBitmap(){return filter;}
     private int color=0xff000000;
     private float stroke=1;
     private Shader shader;

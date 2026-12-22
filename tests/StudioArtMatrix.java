@@ -46,11 +46,11 @@ public final class StudioArtMatrix {
         float reflex=RifleOpticArt.amount(RifleOpticArt.supports(gun),aim,0);
         float zoom=AimTuning.zoom(aim);
         c.save();c.scale(s,s);
-        if(optic<.994f)Arsenal.drawHeld(c,p,i,skin,a*.5f+110*(1-aim),b+45+33*aim+b*.51f*optic+6*reflex,
+        if(optic<.994f)Arsenal.drawHeld(c,p,i,skin,a*.5f+110*(1-aim),PropHudPose.y(b,aim,optic,reflex)-RifleOpticArt.mountLift(a,b,reflex,aim,i,false),
             Math.min(a/1040f,b/620f)*(1+.12f*aim),0,0,true,false,false,0,0,aim);
         if(composed){
             if(optic>.002f)new ScopeArt().draw(c,a,b,76,zoom,aim,.65f,.57f,optic);
-            if(reflex>.002f)new RifleOpticArt().draw(c,a,b,reflex,aim);
+            if(reflex>.002f)new RifleOpticArt().drawMounted(c,a,b,reflex,aim,i,false,0,0,0,false);
             ReticleArt.draw(c,ink(),a*.5f,b*.5f,a,b,76,zoom,aim,precision,.65f,.57f,false,reflex);
         }
         c.restore();

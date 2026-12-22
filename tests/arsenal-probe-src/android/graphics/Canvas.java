@@ -39,6 +39,11 @@ public class Canvas {
     public void drawPath(Path path,Paint paint){shape(path.data,paint);}
     public void drawLine(float x,float y,float a,float b,Paint paint){state(paint);g.draw(new Line2D.Float(x,y,a,b));}
     public void drawCircle(float x,float y,float r,Paint paint){shape(new Ellipse2D.Float(x-r,y-r,2*r,2*r),paint);}
+    public void drawBitmap(Bitmap b,float x,float y,Paint p){
+        state(p);g.setComposite(AlphaComposite.SrcOver);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,p.isFilterBitmap()?RenderingHints.VALUE_INTERPOLATION_BILINEAR:RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+        g.drawImage(b.im,java.awt.geom.AffineTransform.getTranslateInstance(x,y),null);
+    }
     public void drawRect(float l,float t,float r,float b,Paint paint){shape(new Rectangle2D.Float(l,t,r-l,b-t),paint);}
     public void drawOval(float l,float t,float r,float b,Paint paint){shape(new Ellipse2D.Float(l,t,r-l,b-t),paint);}
     public void dispose(){if(!parents.isEmpty())throw new AssertionError("unbalanced canvas state");g.dispose();}
