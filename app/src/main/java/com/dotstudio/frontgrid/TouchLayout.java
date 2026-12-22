@@ -12,8 +12,6 @@ final class TouchLayout {
     static final String[] NAMES={"Джойстик","Зона обзора","Огонь","Прицел","Перезарядка","Импульс",
         "Туман","Глушитель","Карта","Пауза","Смена руки","Прыжок","Приседание","Установить / отключить",
         "Снабжение","Предыдущий союзник","Следующий союзник"};
-    static final String[] SHORT={"ХОД","ОБЗОР","ОГОНЬ","ПРИЦЕЛ","МАГ.","ИМПУЛЬС","ТУМАН","ГЛУШ.",
-        "КАРТА","Ⅱ","РУКА","ПРЫЖОК","ПРИСЕСТЬ","ЦЕЛЬ","СНАБЖЕНИЕ","ПРЕД.","СЛЕД."};
     private static final String[] KEYS={"move","look","fire","aim","reload","pulse","mist","quiet","map","pause",
         "hand","jump","crouch","objective","supply","watchPrev","watchNext"};
     private final SharedPreferences prefs;
@@ -21,12 +19,18 @@ final class TouchLayout {
     final float[] factor=new float[COUNT],alpha=new float[COUNT],x=new float[COUNT],y=new float[COUNT],
         baseX=new float[COUNT],baseY=new float[COUNT],halfX=new float[COUNT],halfY=new float[COUNT],actual=new float[COUNT];
     float left,top,right,bottom,w,h;
-    private float mapHeight=125,watchWidth=100,watchHeight=66;
+    private float minTarget=48;
+    // The paint coordinates remain stable; defaults are resolved against the usable rectangle.
+    private final float[] homeX=new float[COUNT],homeY=new float[COUNT];
     TouchLayout(Context context){
         prefs=context.getSharedPreferences("frontgrid_settings_v1",Context.MODE_PRIVATE);
         load();
     }
     static float hudScale(float width,float height){return Math.max(.42f,Math.min(width/954f,height/502f));}
+    static float glyphSize(int i){
+        switch(i){case MOVE:return 52;case FIRE:return 39;case PAUSE:return 26;case MAP:return 34;
+            case HAND:return 29;case PREV:case NEXT:return 35;default:return 30;}
+    }
     static boolean rect(int i){return i==LOOK||i==MAP||i==PAUSE||i==HAND||i>=OBJECTIVE;}
     static boolean conditional(int i){return i==QUIET||i>=OBJECTIVE;}
     private static float clamp(float v,float a,float b){return Math.max(a,Math.min(b,v));}
@@ -52,23 +56,54 @@ final class TouchLayout {
         e.apply();
     }
     void frame(float width,float height,float l,float t,float r,float b,float mapH,float watchW,float watchH){
+        frame(width,height,l,t,r,b,mapH,watchW,watchH,48);
+    }
+    void frame(float width,float height,float l,float t,float r,float b,float mapHeight,float watchWidth,float watchHeight,float minTap){
         w=Math.max(1,width);h=Math.max(1,height);
+        minTarget=Math.max(48,minTap);
         left=Math.min(w*.42f,Math.max(0,l)+5);top=Math.min(h*.42f,Math.max(0,t)+5);
         right=w-Math.min(w*.42f,Math.max(0,r)+5);bottom=h-Math.min(h*.42f,Math.max(0,b)+5);
-        mapHeight=mapH;watchWidth=watchW;watchHeight=watchH;
+
         set(MOVE,107,h-151,55,55);
         set(LOOK,left+(right-left)*.66f,(top+bottom)*.5f,(right-left)*.34f,(bottom-top)*.5f);
         set(FIRE,w-69,h-150,52,52);set(AIM,w-70,h-250,39,39);set(RELOAD,w-166,h-151,37,37);
-        set(PULSE,w-179,h-251,35,35);set(MIST,w-250,h-251,35,35);set(QUIET,w-68,h-346,39,47);
+        set(PULSE,w-179,h-251,35,35);set(MIST,w-250,h-251,35,35);set(QUIET,w-68,h-346,34,34);
         set(MAP,79,15+mapHeight*.5f,64,mapHeight*.5f);
         set(PAUSE,w-40,40,31,29);set(HAND,w-112,41,33,27);
         set(JUMP,w-162,h-348,36,36);set(CROUCH,w-245,h-348,36,36);
-        set(OBJECTIVE,w*.5f,h-94,105,33);set(BUY,w*.5f,h*.5f+62.5f,117,20.5f);
+        set(OBJECTIVE,w*.5f,h-94,48,31);set(BUY,w*.5f,h*.5f+62.5f,54,24);
         set(PREV,w*.5f-132-watchWidth*.5f,h-24-watchHeight*.5f,watchWidth*.5f,watchHeight*.5f);
         set(NEXT,w*.5f+132+watchWidth*.5f,h-24-watchHeight*.5f,watchWidth*.5f,watchHeight*.5f);
+        float cx=(left+right)*.5f,mid=(top+bottom)*.5f;
+        float cap=Math.max(76,minTarget+9),edge=7+Math.max(31,minTarget*.5f);
+        home(MAP,left+74,top+10+halfY[MAP]);
+        home(PAUSE,right-edge,top+edge);home(HAND,right-edge-cap,top+edge);
+        home(QUIET,right-edge-2*cap,top+edge);
+        home(MOVE,left+99,bottom-146);
+        // Keep the entire thumb pad and its hit target clear of the utility row. On short
+        // inset-heavy displays, move that row right of the map and its location caption.
+        boolean shortField=bottom-top<460||top+10+mapHeight+27+halfY[MIST]+5>bottom-264;
+        float utilX=left+(shortField?179:50),utilY=bottom-264;
+        home(MIST,utilX,utilY);home(PULSE,utilX+Math.max(82,minTarget+10),utilY);
+        float rightPad=Math.max(70,minTarget*.5f+18),col=Math.max(95,minTarget+15);
+        float mainX=right-rightPad,mainY=bottom-151;
+        home(FIRE,mainX,mainY);home(AIM,mainX,mainY-105);
+        home(RELOAD,mainX-col,mainY);home(JUMP,mainX-col,mainY-105);
+        home(CROUCH,mainX-2*col,mainY);
+        home(BUY,cx,mid+62.5f);home(OBJECTIVE,cx,bottom-Math.max(49,halfY[OBJECTIVE]+9));
+        home(PREV,cx-132-halfX[PREV],bottom-19-halfY[PREV]);
+        home(NEXT,cx+132+halfX[NEXT],bottom-19-halfY[NEXT]);
+        home(LOOK,baseX[LOOK],baseY[LOOK]);
         resolve();
     }
-    private void set(int i,float bx,float by,float rw,float rh){baseX[i]=bx;baseY[i]=by;halfX[i]=rw;halfY[i]=rh;}
+    private void home(int i,float x,float y){homeX[i]=x;homeY[i]=y;}
+    private void set(int i,float bx,float by,float rw,float rh){
+        baseX[i]=bx;baseY[i]=by;
+        // A default action has at least a 48dp target (even when its ink is small).
+        // LOOK and MOVE have dedicated view/catchment handling. An explicit size edit still wins.
+        halfX[i]=i==LOOK||i==MOVE?rw:Math.max(minTarget*.5f,rw);
+        halfY[i]=i==LOOK||i==MOVE?rh:Math.max(minTarget*.5f,rh);
+    }
     private void resolve(){
         if(w<=0||h<=0)return;
         for(int i=0;i<COUNT;i++){
@@ -86,18 +121,9 @@ final class TouchLayout {
             }
             actual[i]=Math.min(factor[i],Math.min(aw/(2*halfX[i]),ah/(2*halfY[i]+extra)));
             float rx=halfX[i]*actual[i],ry=halfY[i]*actual[i];
-            float bx=baseX[i],by=baseY[i];
-            if(nx[i]<0&&i!=LOOK){
-                // Shift the entire default cluster from its safe edge as a unit. Clamping
-                // only the outer button would stack pause on hand or fire on reload.
-                float dl=Math.max(0,left-5),dr=Math.max(0,w-right-5),dt=Math.max(0,top-5),db=Math.max(0,h-bottom-5);
-                if(i==MOVE||i==MAP)bx+=dl;
-                else if(i==OBJECTIVE||i==BUY||i==PREV||i==NEXT)bx+=(dl-dr)*.5f;
-                else bx-=dr;
-                if(i==MAP||i==PAUSE||i==HAND)by+=dt;
-                else if(i==BUY)by+=(dt-db)*.5f;
-                else by-=db;
-            }
+            // The persisted -1 is an explicit "use the standard anchor" sentinel. A user's
+            // positive coordinates, custom size or opacity survive an update unchanged.
+            float bx=homeX[i],by=homeY[i];
             x[i]=clamp(nx[i]>=0?left+nx[i]*aw:bx,left+rx,right-rx);
             y[i]=clamp(ny[i]>=0?top+ny[i]*ah:by,top+ry,bottom-ry-extra*actual[i]);
         }

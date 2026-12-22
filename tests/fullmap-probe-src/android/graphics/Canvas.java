@@ -25,7 +25,8 @@ public class Canvas {
         layer.fillRect(0,0,width,height);layer.dispose();
     }
     public void drawBitmap(Bitmap b,float x,float y,Paint p){
-        state(p);g.drawImage(b.image,java.awt.geom.AffineTransform.getTranslateInstance(x,y),null);
+        state(p);g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,p.isFilterBitmap()?RenderingHints.VALUE_INTERPOLATION_BILINEAR:RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+        g.drawImage(b.image,java.awt.geom.AffineTransform.getTranslateInstance(x,y),null);
     }
     public void drawRoundRect(float l,float t,float r,float b,float rx,float ry,Paint p){
         shape(new java.awt.geom.RoundRectangle2D.Float(l,t,r-l,b-t,2*rx,2*ry),p);

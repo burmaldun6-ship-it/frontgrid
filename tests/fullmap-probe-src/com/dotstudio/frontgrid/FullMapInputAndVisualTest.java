@@ -51,19 +51,19 @@ public final class FullMapInputAndVisualTest {
         return java.util.Arrays.equals(a.getRGB(x,y,w,h,null,0,w),b.getRGB(x,y,w,h,null,0,w));
     }
 
-    private static void testTouch(){
+    private static void testTouch()throws Exception{
         Game g=new Game(MapData.ALL[0],MatchMode.FLAG);
-        GameHud v=hud(g);
+        GameHud v=hud(g);TouchLayout buttons=ui(v);
         check(!open(v),"map initial state");
         touch(v,ACTION_DOWN,0,3,102,H-151);
         touch(v,ACTION_POINTER_DOWN,1,3,102,H-151,5,W*.58f,H*.55f);
         touch(v,ACTION_MOVE,0,3,119,H-205,5,W*.60f,H*.49f);
         check(v.walk()>.4&&Math.abs(v.dx)>1&&Math.abs(v.dy)>1,"test did not seed actual move and look");
-        touch(v,ACTION_POINTER_DOWN,2,3,119,H-205,5,W*.60f,H*.49f,6,W-179,H-251);
+        touch(v,ACTION_POINTER_DOWN,2,3,119,H-205,5,W*.60f,H*.49f,6,buttons.x[PULSE],buttons.y[PULSE]);
         check(v.utility.busy(),"test did not hold utility");
         g.sim.rhythm.after(WeaponRhythm.PAIR,.3f,3);
         check(g.sim.rhythm.wants(WeaponRhythm.PAIR,false,false,false),"need an already queued pair echo");
-        touch(v,ACTION_POINTER_DOWN,3,3,119,H-205,5,W*.60f,H*.49f,6,W-179,H-251,11,45,56);
+        touch(v,ACTION_POINTER_DOWN,3,3,119,H-205,5,W*.60f,H*.49f,6,buttons.x[PULSE],buttons.y[PULSE],11,45,56);
         check(open(v),"press inside mini map must immediately unfold it");
         check(v.walk()>.4&&!v.utility.busy()&&!v.fireHeld(),"opening lost the stick or retained the utility");
         check(!g.sim.rhythm.wants(WeaponRhythm.PAIR,false,false,false),"queued pair echo was not cleared");
@@ -160,18 +160,18 @@ public final class FullMapInputAndVisualTest {
         GameHud v=hud(g);
         g.sim.actors[0].x=g.sim.arena.relayX;g.sim.actors[0].z=g.sim.arena.relayZ;
         check(g.sim.device.canWork(g.sim.actors[0]),"test must be inside device interaction");
-        touch(v,ACTION_DOWN,0,3,W*.5f,H-91);
+        touch(v,ACTION_DOWN,0,3,ui(v).x[OBJECTIVE],ui(v).y[OBJECTIVE]);
         check((Boolean)held.invoke(v),"test failed to own the device touch");
         for(int i=0;i<15;i++)g.sim.step(.02f,0,0,0,0,false,false,false,false,(Boolean)held.invoke(v));
         check(g.sim.device.progress()>.03f,"test didn't start actual objective progress");
-        touch(v,ACTION_POINTER_DOWN,1,3,W*.5f,H-91,5,45,38);
+        touch(v,ACTION_POINTER_DOWN,1,3,ui(v).x[OBJECTIVE],ui(v).y[OBJECTIVE],5,45,38);
         check(open(v)&&!(Boolean)held.invoke(v),"objective input was retained upon map takeover");
         g.sim.step(.02f,0,0,0,0,false,false,false,false,(Boolean)held.invoke(v));
         check(g.sim.device.state==ArcadeDevice.READY&&g.sim.device.progress()==0,"device advanced under the full map");
-        touch(v,ACTION_POINTER_UP,1,3,W*.5f,H-91,5,45,38);
+        touch(v,ACTION_POINTER_UP,1,3,ui(v).x[OBJECTIVE],ui(v).y[OBJECTIVE],5,45,38);
         check(!open(v)&&!(Boolean)held.invoke(v),"retained objective resumed after map release");
-        touch(v,ACTION_UP,0,3,W*.5f,H-91);
-        touch(v,ACTION_DOWN,0,3,W*.5f,H-91);
+        touch(v,ACTION_UP,0,3,ui(v).x[OBJECTIVE],ui(v).y[OBJECTIVE]);
+        touch(v,ACTION_DOWN,0,3,ui(v).x[OBJECTIVE],ui(v).y[OBJECTIVE]);
         check((Boolean)held.invoke(v),"fresh device touch cannot function after release");
         touch(v,ACTION_CANCEL,0);
         check(!(Boolean)held.invoke(v),"device owner stuck on CANCEL");
@@ -245,7 +245,7 @@ public final class FullMapInputAndVisualTest {
     private static void testLayout(Path out)throws Exception{
         Game g=new Game(MapData.ALL[0],MatchMode.DEVICE);GameHud v=hud(g);TouchLayout live=ui(v);
         float[] defaultX=live.x.clone(),defaultY=live.y.clone();
-        check(NAMES.length==COUNT&&SHORT.length==COUNT&&COUNT==17,"incomplete catalog");
+        check(NAMES.length==COUNT&&COUNT==17,"incomplete catalog");
         BufferedImage normal=draw(v,WIDTH,HEIGHT);
         press(v,live,HAND,9);
         check(g.settings.leftWeaponHand&&new Settings(g.context).leftWeaponHand,"hand did not persist via native preference API");
@@ -260,7 +260,7 @@ public final class FullMapInputAndVisualTest {
         g.sim.phase=Simulation.ACTIVE;
         // The editor writes an isolated draft. Nothing changes until Save; reloading the same
         // prefs is the real in-match Editor -> GameHud path, not mutation of private hitboxes.
-        TouchLayout draft=new TouchLayout(g.context);draft.frame(W,H,0,0,0,0,live.halfY[MAP]*2,100,66);
+        TouchLayout draft=new TouchLayout(g.context);draft.frame(W,H,0,0,0,0,live.halfY[MAP]*2,100,66,48/S);
         draft.move(FIRE,W*.22f,H*.32f);draft.size(FIRE,160);draft.opacity(FIRE,33);
         draft.move(MOVE,W*.80f,H*.75f);draft.move(MAP,W*.19f,H*.20f);
         draft.move(LOOK,W*.34f,H*.5f);draft.size(LOOK,70);draft.opacity(LOOK,25);
@@ -343,11 +343,11 @@ public final class FullMapInputAndVisualTest {
         }
         Game g=new Game(MapData.ALL[0],MatchMode.FLAG);
         GameHud v=hud(g);TouchLayout live=ui(v);TouchLayout draft=new TouchLayout(g.context);
-        draft.frame(W,H,0,0,0,0,live.halfY[MAP]*2,100,66);draft.size(LOOK,170);draft.store();v.reloadLayout();
+        draft.frame(W,H,0,0,0,0,live.halfY[MAP]*2,100,66,48/S);draft.size(LOOK,170);draft.store();v.reloadLayout();
         // Left edge is now a valid camera start outside the other controls.
-        touch(v,ACTION_DOWN,0,7,28,H*.41f);touch(v,ACTION_MOVE,0,7,64,H*.43f);
+        touch(v,ACTION_DOWN,0,7,28,H*.37f);touch(v,ACTION_MOVE,0,7,64,H*.40f);
         check(v.dx>30&&v.dy<0,"max size label but no input at expanded left edge");
-        touch(v,ACTION_UP,0,7,64,H*.43f);v.resetControls();
+        touch(v,ACTION_UP,0,7,64,H*.40f);v.resetControls();
         touch(v,ACTION_DOWN,0,4,live.x[MOVE],live.y[MOVE]);
         touch(v,ACTION_MOVE,0,4,live.x[MOVE],live.y[MOVE]-59);
         check(v.walk()>.9f&&v.dx==0,"full-width look stole the joystick");
@@ -364,8 +364,8 @@ public final class FullMapInputAndVisualTest {
         v.onApplyWindowInsets(raw);
         for(int i=0;i<COUNT;i++){close(l.x[i],xs[i],.001f,"hidden API24 stable inset moved "+NAMES[i]);close(l.y[i],ys[i],.001f,"phantom vertical inset");}
         check(equal(clean,draw(v,WIDTH,HEIGHT)),"hidden stable bar changed visible pixels");
-        close(l.x[PAUSE]*S,987.2f,.4f,"pause native centre");close(l.x[HAND]*S,920.9f,.4f,"hand native centre");
-        close(l.x[FIRE]*S,960.5f,.5f,"fire native centre");close(l.x[RELOAD]*S,871.2f,.6f,"reload native centre");
+        check(l.x[HAND]<l.x[PAUSE]&&l.x[RELOAD]<l.x[FIRE]&&l.x[MIST]<W*.30f&&l.x[PULSE]<W*.30f,
+            "helpers above, movement utilities on left and fire cluster on right");
         press(v,l,PAUSE,3);check(g.activity.pauses==1,"pause no longer reachable on immersive API24");
         press(v,l,HAND,3);check(g.settings.leftWeaponHand,"hand and pause still overlap");
         // A visible navbar or an actual display cutout must shift every default right anchor
@@ -376,16 +376,16 @@ public final class FullMapInputAndVisualTest {
                 v.onApplyWindowInsets(new android.view.WindowInsets(0,0,110,0).withCutout(0,0,pad,0));}
             if(mode==2){android.os.Build.VERSION.SDK_INT=30;v.setSystemUiVisibility(6);
                 v.onApplyWindowInsets(new android.view.WindowInsets(0,0,0,0).withCutout(0,0,pad,0));}
-            for(int i:new int[]{PAUSE,HAND,FIRE,AIM,RELOAD,PULSE,MIST,JUMP,CROUCH,QUIET})
+            for(int i:new int[]{PAUSE,HAND,FIRE,AIM,RELOAD,JUMP,CROUCH,QUIET})
                 close(l.x[i]*S,xs[i]*S-pad,.02f,"real inset did not shift entire "+NAMES[i]+" cluster");
-            close(l.x[MAP],xs[MAP],.002f,"right obstruction shifted left map");
+            for(int i:new int[]{MAP,MIST,PULSE,MOVE})close(l.x[i],xs[i],.002f,"right obstruction shifted a left control");
             for(int[] pair:new int[][]{{PAUSE,HAND},{FIRE,RELOAD}}){
                 int r=pair[0],left=pair[1];float gap=((l.x[r]-l.halfX[r]*l.actual[r])-(l.x[left]+l.halfX[left]*l.actual[left]))*S;
                 check(gap>=5,"default controls overlap after cutout "+NAMES[r]+" / "+NAMES[left]);
             }
         }
         android.os.Build.VERSION.SDK_INT=24;
-        System.out.println("API24 phantom right 68px: unchanged image, PAUSE x987 HAND x921 FIRE x960 RELOAD x871; actual 40/68/90px navbar/API28/30 cutouts moved right anchors together with >=5px gaps.");
+        System.out.println("API24 phantom right 68px: unchanged image, actual 40/68/90px navbar/API28/30 cutouts moved right anchors together with >=5px gaps.");
     }
     public static void main(String[] args)throws Exception{
         testTouch();testIntegratedObjective();testVisual(Path.of(args[0]));testLayout(Path.of(args[0]));testLookWidth();testNativeInsetRegression();

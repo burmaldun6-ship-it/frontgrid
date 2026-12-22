@@ -134,6 +134,7 @@ final class TouchEditor extends LinearLayout {
     @Override protected void onLayout(boolean ch,int l,int t,int r,int b){super.onLayout(ch,l,t,r,b);stage.metrics();updateLabels();}
     private final class Stage extends View {
         private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final HudGlyph glyph=new HudGlyph();
         private float viewScale=1,originX,originY,offX,offY;
         private int pointer=-1;
         Stage(Context c){super(c);setFocusable(true);}
@@ -145,7 +146,7 @@ final class TouchEditor extends LinearLayout {
             float mini=settings.minimap?38+(float)Math.ceil(map.height*Math.min(109f/map.width,99f/map.height)):
                 Math.max(41f,48f*density/s);
             layout.frame(w,h,safe[0]/s,safe[1]/s,safe[2]/s,safe[3]/s,mini,
-                Math.min(w*.24f,Math.max(100f,48*density/s)),Math.min(h*.22f,Math.max(66f,48*density/s)));
+                Math.min(w*.24f,Math.max(100f,48*density/s)),Math.min(h*.22f,Math.max(66f,48*density/s)),48f*density/s);
             float g=dp(8),top=dp(30),bot=dp(31);
             viewScale=Math.max(.02f,Math.min((getWidth()-g*2)/w,(getHeight()-top-bot)/h));
             originX=(getWidth()-w*viewScale)*.5f;originY=top+(getHeight()-top-bot-h*viewScale)*.5f;
@@ -182,7 +183,7 @@ final class TouchEditor extends LinearLayout {
             }
             for(int i=0;i<COUNT;i++)if(i!=LOOK&&i!=selected)drawAction(c,i,false);
             if(selected!=LOOK)drawAction(c,selected,true);else{
-                write(c,"ЗОНА ОБЗОРА",layout.x[LOOK],layout.y[LOOK]-19,17,MINT,Paint.Align.CENTER,MONO);
+                glyph.draw(c,LOOK,layout.x[LOOK],layout.y[LOOK]-21,32,MINT);
             }
             c.restore();
             write(c,"Перетащите элемент или выберите его из списка.",dp(10),getHeight()-dp(10),
@@ -194,8 +195,9 @@ final class TouchEditor extends LinearLayout {
             int edge=(a<<24)|(tone&0xffffff),fill=(Math.round(a*(chosen?.9f:.70f))<<24)|(chosen?0x433322:conditional(i)?0x17272d:0x203b3f);
             frame(c,x,y,rx,ry,rect(i),fill,0);
             frame(c,x,y,Math.max(1,rx-1),Math.max(1,ry-1),rect(i),edge,chosen?2.7f:1.55f);
-            float font=Math.min(17f*layout.actual[i],Math.min(rx*3f/(SHORT[i].length()*.8f+1),ry*.83f));
-            write(c,SHORT[i],x,y+font*.33f,font,chosen?AMBER:(a<<24)|0xd9e8e4,Paint.Align.CENTER,MONO);
+            float d=TouchLayout.glyphSize(i)*layout.actual[i];
+            glyph.draw(c,i,x,y,d,chosen?AMBER:(a<<24)|0xd9e8e4,
+                i==HAND&&settings.leftWeaponHand,false);
             if(chosen){
                 // Selection remains legible while testing 15% opacity.
                 float l=Math.max(2,Math.min(9,rx*.26f));

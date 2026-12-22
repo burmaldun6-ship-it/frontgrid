@@ -27,6 +27,14 @@ public final class PulseTouchBalanceProbe {
         hud.onSizeChanged(width,height,0,0);
         float scale=Math.max(.42f,Math.min(width/954f,height/502f));
         float x=width-179*scale,y=height-251*scale;
+        // Allow this historical comparison harness to run against old APK source as well.
+        try{
+            java.lang.reflect.Field field=GameHud.class.getDeclaredField("layout");field.setAccessible(true);
+            Object l=field.get(hud);Class<?> cls=l.getClass();
+            int id=cls.getDeclaredField("PULSE").getInt(null);
+            x=((float[])cls.getDeclaredField("x").get(l))[id]*scale;
+            y=((float[])cls.getDeclaredField("y").get(l))[id]*scale;
+        }catch(NoSuchFieldException legacyLayout){}catch(ReflectiveOperationException err){throw new AssertionError(err);}
         int[] hp={100,-1,-1};
         double maxOffset=0;
 

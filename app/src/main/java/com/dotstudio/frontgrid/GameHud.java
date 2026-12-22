@@ -32,6 +32,7 @@ final class GameHud extends View {
     boolean jump,crouch;
     private final FullMapGesture fullMap=new FullMapGesture();
     private final MapOverlayArt mapArt=new MapOverlayArt();
+    private final HudGlyph glyph=new HudGlyph();
     private final Path path=new Path();
     private final RectF rect=new RectF();
     private final Game game;
@@ -121,7 +122,7 @@ final class GameHud extends View {
         lastMini=game.settings.minimap;
         MapData m=game.sim.map;
         float mapH=lastMini?38f+(float)Math.ceil(m.height*mapScale(m)):mapLauncherHeight();
-        layout.frame(w,h,safe[0]/scale,safe[1]/scale,safe[2]/scale,safe[3]/scale,mapH,watchWidth(),watchHeight());
+        layout.frame(w,h,safe[0]/scale,safe[1]/scale,safe[2]/scale,safe[3]/scale,mapH,watchWidth(),watchHeight(),48f*getResources().getDisplayMetrics().density/scale);
     }
     private int beginControl(Canvas c,int i){return beginAt(c,i,layout.x[i],layout.y[i]);}
     private int beginAt(Canvas c,int i,float x,float y){
@@ -195,8 +196,9 @@ final class GameHud extends View {
             text(c,String.valueOf(Math.max(1,(int)Math.ceil(s.clock))),center,mid+5,57,HEAD,INK,Paint.Align.CENTER);
             text(c,"Подготовка   ·   "+s.credits+" кр.",center,mid+28,14,Typeface.DEFAULT,MUTED,Paint.Align.CENTER);
             int n=beginControl(c,BUY);
-            box(c,center-117,mid+42,center+117,mid+83,7,AMBER,0);
-            text(c,"СНАБЖЕНИЕ",center,mid+67,15,MONO,0xff14242b,Paint.Align.CENTER);c.restoreToCount(n);
+            float bx=layout.baseX[BUY],by=layout.baseY[BUY];
+            box(c,bx-51,by-21,bx+51,by+21,10,AMBER,0);
+            glyph.draw(c,BUY,bx,by,TouchLayout.glyphSize(BUY),0xff14242b);c.restoreToCount(n);
         }
         c.restore();
         // Physical pixels; map redraw never blankets the world, hand or thumb controls at the sides.
@@ -338,17 +340,16 @@ final class GameHud extends View {
     }
     private boolean overObjective(float x,float y){return layout.hit(OBJECTIVE,x,y);}
     private void drawObjectiveHold(Canvas c,Simulation s){
-        float x=w*.5f,y=h-127f;
+        float x=layout.baseX[OBJECTIVE],y=layout.baseY[OBJECTIVE];
         boolean running=s.device.isRunning(),pressed=objectiveHeld();
         int tone=running?TeamBrand.RED:INK;
-        box(c,x-105,y,x+105,y+66,11,pressed?0xf267293d:0xf1172e3b,tone);
-        text(c,running?"ОТКЛЮЧИТЬ":"УСТАНОВИТЬ",x,y+23,16,HEAD,tone,Paint.Align.CENTER);
-        String hint=s.device.worker==0?
-            String.format(Locale.ROOT,"%.1f / %.1f C",s.device.held(),s.device.actionSeconds()):
-            running?"УДЕРЖИВАЙТЕ 5,7 С":"УДЕРЖИВАЙТЕ 3 С";
-        text(c,hint,x,y+44,11,MONO,INK,Paint.Align.CENTER);
-        box(c,x-92,y+53,x+92,y+58,2,0xff374853,0);
-        if(s.device.worker==0)box(c,x-92,y+53,x-92+184*s.device.progress(),y+58,2,tone,0);
+        box(c,x-45,y-26,x+45,y+26,10,pressed?0xf267293d:0xf1172e3b,tone);
+        glyph.draw(c,OBJECTIVE,x-17,y-2,TouchLayout.glyphSize(OBJECTIVE),tone,false,running);
+        // Time and progress are game state, not labels. The objective banner names the action.
+        double seconds=s.device.worker==0?Math.max(0,s.device.actionSeconds()-s.device.held()):s.device.actionSeconds();
+        text(c,String.format(Locale.ROOT,"%.1f",seconds),x+17,y+3,14,MONO,INK,Paint.Align.CENTER);
+        box(c,x-34,y+15,x+34,y+18,2,0xff374853,0);
+        if(s.device.worker==0)box(c,x-34,y+15,x-34+68*s.device.progress(),y+18,2,tone,0);
     }
     private void teamPips(Canvas c,float x,float y,int alive,int size,int color){
         for(int i=0;i<size;i++){p.setColor(i<alive?color:0xff53636a);c.drawRoundRect(x+i*7,y,x+4+i*7,y+6,1.5f,1.5f,p);}
@@ -360,7 +361,7 @@ final class GameHud extends View {
     private void drawMapLauncher(Canvas c,Simulation s,Game.Frame frame){
         float bottom=15f+mapLauncherHeight();
         box(c,15,15,143,bottom,8,0xd913242d,0xff526d75);
-        text(c,"КАРТА · УДЕРЖ.",79,15+mapLauncherHeight()*.5f+4f,11,MONO,INK,Paint.Align.CENTER);
+        glyph.draw(c,MAP,79,15+mapLauncherHeight()*.5f,TouchLayout.glyphSize(MAP),INK);
         drawZone(c,s,frame,15,bottom+4);
     }
     private void createMapBitmap(MapData m){
@@ -380,7 +381,7 @@ final class GameHud extends View {
     private void drawMinimap(Canvas c,Simulation s,Game.Frame frame){
         if(bitmapFor!=s.map)createMapBitmap(s.map);
         box(c,15,15,143,53+smallMap.getHeight(),9,0xd913242d,0xff526d75);
-        text(c,"КАРТА · УДЕРЖ.",24,34,11,MONO,MUTED,Paint.Align.LEFT);
+        glyph.draw(c,MAP,32,30,18,MUTED);
         p.setColor(0xffffffff);c.drawBitmap(smallMap,xMap,yMap,p);
         mapArt.objective(c,s,xMap,yMap,scaleMap,4.8f);
         int team=s.actors[0].team,focusColor=TeamBrand.color(team),allyColor=MapOverlayArt.allyTint(team);
@@ -429,14 +430,12 @@ final class GameHud extends View {
         float ww=watchWidth(),hh=watchHeight(),x=inner+side*ww*.5f,y=base-hh*.5f;
         int color=enabled?MINT:0xff687981;
         box(c,x-ww*.5f,base-hh,x+ww*.5f,base,10,enabled?0xf21e383d:0xc81c2a32,enabled?0xff60978d:0xff43545d);
-        line(c,x-side*3,y-17,x+side*5,y-9,3.1f,color);
-        line(c,x+side*5,y-9,x-side*3,y-1,3.1f,color);
-        text(c,side<0?"ПРЕД.":"СЛЕД.",x,y+18,12,MONO,color,Paint.Align.CENTER);
+        int i=side<0?PREV:NEXT;glyph.draw(c,i,x,y,TouchLayout.glyphSize(i),color);
     }
     private void drawPause(Canvas c){
-        float x=w-40,y=40;
+        float x=layout.baseX[PAUSE],y=layout.baseY[PAUSE];
         box(c,x-25,y-24,x+25,y+24,10,0xdf101e27,0xff5c7680);
-        line(c,x-4,y-8,x-4,y+8,3.2f,INK);line(c,x+4,y-8,x+4,y+8,3.2f,INK);
+        glyph.draw(c,PAUSE,x,y,TouchLayout.glyphSize(PAUSE),INK);
     }
     private void drawStatus(Canvas c,Simulation s,boolean alive){
         box(c,18,h-79,161,h-18,9,0xe5101b24,0xff536b73);
@@ -477,25 +476,18 @@ final class GameHud extends View {
         p.setColor(0x437db0aa);c.drawCircle(x,y,40,p);
         circle(c,x+axisX*38,y+axisY*38,22,0x9d18363c,0xcc99d3cb);
         c.restoreToCount(n);n=beginControl(c,FIRE);
-        float sx=w-69,sy=h-150;
+        float sx=layout.baseX[FIRE],sy=layout.baseY[FIRE];
         circle(c,sx,sy,45,active&&fireHeld()?0xb78a4933:0x9c232c31,AMBER);
-        ring(c,sx,sy-5,13,AMBER,1.7f);
-        line(c,sx-17,sy-5,sx-4,sy-5,1.8f,AMBER);line(c,sx+4,sy-5,sx+17,sy-5,1.8f,AMBER);
-        line(c,sx,sy-22,sx,sy-11,1.8f,AMBER);line(c,sx,sy+1,sx,sy+12,1.8f,AMBER);
-        text(c,"ОГОНЬ",sx,sy+30,10,MONO,AMBER,Paint.Align.CENTER);
+        glyph.draw(c,FIRE,sx,sy,TouchLayout.glyphSize(FIRE),AMBER);
         c.restoreToCount(n);n=beginControl(c,AIM);
-        float ax=w-70,ay=h-250;
+        float ax=layout.baseX[AIM],ay=layout.baseY[AIM];
         circle(c,ax,ay,31,aim?0xc3387065:0x9c232c31,aim?MINT:0xffb0c6c7);
-        ring(c,ax,ay-3,9,aim?MINT:INK,1.5f);
-        p.setColor(aim?MINT:INK);c.drawCircle(ax,ay-3,2,p);
-        text(c,"ПРИЦЕЛ",ax,ay+20,10,MONO,INK,Paint.Align.CENTER);
+        glyph.draw(c,AIM,ax,ay,TouchLayout.glyphSize(AIM),aim?MINT:INK);
         c.restoreToCount(n);n=beginControl(c,RELOAD);
-        float rx=w-166,ry=h-151;
+        float rx=layout.baseX[RELOAD],ry=layout.baseY[RELOAD];
         circle(c,rx,ry,30,s.magTime>0?0xc3605040:0x9c232c31,s.magTime>0?AMBER:0xffb0c6c7);
-        p.setStyle(Paint.Style.STROKE);p.setColor(INK);p.setStrokeWidth(1.7f);
-        c.drawArc(rx-9,ry-13,rx+9,ry+5,-45,302,false,p);p.setStyle(Paint.Style.FILL);
-        line(c,rx+8,ry-14,rx+8,ry-6,1.7f,INK);line(c,rx+2,ry-6,rx+8,ry-6,1.7f,INK);
-        text(c,"МАГ.",rx,ry+20,10,MONO,INK,Paint.Align.CENTER);c.restoreToCount(n);
+        glyph.draw(c,RELOAD,rx,ry,TouchLayout.glyphSize(RELOAD),s.magTime>0?AMBER:INK);
+        c.restoreToCount(n);
         if(lookId>=0){
             int color=(Math.round(90*layout.alpha[LOOK])<<24)|0x00b8e3df;float r=9*layout.factor[LOOK];
             line(c,lx-r,ly,lx-r*.55f,ly,1.3f,color);line(c,lx+r*.55f,ly,lx+r,ly,1.3f,color);
@@ -504,53 +496,35 @@ final class GameHud extends View {
     private void drawHandButton(Canvas c){
         float x=layout.baseX[HAND],y=layout.baseY[HAND];
         box(c,x-31,y-24,x+31,y+24,9,0xdf14232a,0xff638078);
-        int side=game.settings.leftWeaponHand?-1:1;
-        line(c,x-side*9,y-7,x+side*9,y-7,1.9f,MINT);
-        line(c,x+side*9,y-7,x+side*4,y-12,1.9f,MINT);
-        line(c,x+side*9,y-7,x+side*4,y-2,1.9f,MINT);
-        text(c,side<0?"Л. РУКА":"П. РУКА",x,y+13,11,MONO,INK,Paint.Align.CENTER);
+        glyph.draw(c,HAND,x,y,TouchLayout.glyphSize(HAND),MINT,game.settings.leftWeaponHand,false);
     }
     private void drawPosture(Canvas c,Simulation s,int i){
         int n=beginControl(c,i);float x=layout.baseX[i],y=layout.baseY[i];
-        boolean jumping=i==JUMP,lit=jumping?!s.actors[0].grounded:s.actors[0].crouched;
-        int col=lit?MINT:INK;
+        boolean lit=i==JUMP?!s.actors[0].grounded:s.actors[0].crouched;
         circle(c,x,y,30,lit?0xc3387065:0xa01e2b30,lit?MINT:0xff9cb7b6);
-        if(jumping){
-            line(c,x,y+2,x,y-14,2.1f,col);
-            line(c,x-6,y-8,x,y-14,2.1f,col);line(c,x,y-14,x+6,y-8,2.1f,col);
-            line(c,x-9,y+6,x+9,y+6,1.5f,col);
-        }else{
-            line(c,x-8,y-15,x+8,y-15,1.5f,col);line(c,x,y-10,x,y+2,2f,col);
-            line(c,x-6,y-4,x,y+2,2f,col);line(c,x,y+2,x+6,y-4,2f,col);
-        }
-        text(c,jumping?"ПРЫЖОК":lit?"ВСТАТЬ":"ПРИСЕСТЬ",x,y+20,9,MONO,col,Paint.Align.CENTER);
-        c.restoreToCount(n);
+        glyph.draw(c,i,x,y,TouchLayout.glyphSize(i),lit?MINT:INK);c.restoreToCount(n);
     }
     private void drawQuietModule(Canvas c,QuietModuleState q){
-        float x=w-68,y=h-346;int tone=q.busy()?AMBER:q.installed()?MINT:INK;
-        circle(c,x,y,32,q.installed()?0xd33a6059:0xcf17272e,tone);
-        // A short geometric bar signifies the fictional module, not a diagram of a mechanism.
-        box(c,x-13,y-12,x+13,y-5,3,tone,0);
-        text(c,q.busy()?(q.transition()==QuietModuleState.ADD?"ВКЛ.":"СНЯТЬ"):q.installed()?"ВКЛ.":"СНЯТ",
-            x,y+14,11,MONO,tone,Paint.Align.CENTER);
-        if(q.busy())box(c,x-18,y+21,x-18+36*q.progress(),y+24,2,AMBER,0);
-        text(c,"ГЛУШ.",x,y+45,10,MONO,tone,Paint.Align.CENTER);
+        float x=layout.baseX[QUIET],y=layout.baseY[QUIET];int tone=q.busy()?AMBER:q.installed()?MINT:INK;
+        circle(c,x,y,30,q.installed()?0xd33a6059:0xcf17272e,tone);
+        glyph.draw(c,QUIET,x,y-1,TouchLayout.glyphSize(QUIET),tone);
+        // Slash is a second, non-colour signal for the muted state.
+        if(q.installed())line(c,x-12,y+11,x+12,y-13,2.1f,tone);
+        if(q.busy()){box(c,x-15,y+17,x+15,y+20,2,0xff485652,0);box(c,x-15,y+17,x-15+30*q.progress(),y+20,2,AMBER,0);}
     }
     private void drawOrbs(Canvas c,Simulation s){
         for(int type=0;type<2;type++){
-            int nDraw=beginControl(c,type==0?PULSE:MIST);
-            float x=w-(type==0?179:250),y=h-251;
+            int i=type==0?PULSE:MIST,nDraw=beginControl(c,i);
+            float x=layout.baseX[i],y=layout.baseY[i];
             int n=s.arena.stock[type], tone=n>0?(type==0?AMBER:MINT):MUTED;
             circle(c,x,y,29,0xcf14242c,n>0?0xff79a7a4:0xff53636a);
-            if(utility.phase==UtilityGesture.HELD&&utility.kind==type)
-                ring(c,x,y,32,tone,2.4f);
-            GadgetArt.draw(c,weaponPaint,type,x,y-5,11,tone);
-            text(c,n==0?"0":Integer.toString(n),x+20,y-12,11,MONO,tone,Paint.Align.CENTER);
-            text(c,type==0?"ИМПУЛЬС":"ТУМАН",x,y+19,9,MONO,tone,Paint.Align.CENTER);c.restoreToCount(nDraw);
+            if(utility.phase==UtilityGesture.HELD&&utility.kind==type)ring(c,x,y,32,tone,2.4f);
+            glyph.draw(c,i,x-1,y+1,TouchLayout.glyphSize(i),tone);
+            // Real stock, not decorative text. Badge lives within the control's hit area.
+            circle(c,x+18,y-18,8.5f,0xff17282f,0xff516c70);
+            text(c,Integer.toString(n),x+18,y-14.5f,10,MONO,tone,Paint.Align.CENTER);
+            c.restoreToCount(nDraw);
         }
-        if(!layout.moved(PULSE)&&!layout.moved(MIST)&&layout.factor[PULSE]==1&&layout.factor[MIST]==1&&!utility.busy()&&s.arena.playerEffect==null&&s.arena.elapsed()<7f)
-            text(c,"УДЕРЖАТЬ И ОТПУСТИТЬ",w-214,h-210,9,MONO,INK,Paint.Align.CENTER);
-
     }
     private void box(Canvas c,float x,float y,float x2,float y2,float radius,int color,int stroke){
         if(x2<x||y2<y)return;

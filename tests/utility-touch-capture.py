@@ -2,7 +2,7 @@
 """Input + capture only: open an ACTIVE match, select Minimum first, then run this on the QA Android.
 No install, app reset, debug hooks or synthetic simulation. Footage still needs frame inspection.
 """
-import argparse, os, struct, subprocess as sp, time
+import argparse, os, re, struct, subprocess as sp, time
 from pathlib import Path
 import shutil
 from concurrent.futures import ThreadPoolExecutor
@@ -69,9 +69,15 @@ def main():
     if w<=h or h<1:
         raise RuntimeError('Expected active fullscreen landscape match. Verify orientation, use --rotate-portrait ccw or cw if appropriate, or give --input-size with measured touch coordinates')
     scale=max(.42,min(w/954,h/502))
-    pulse=args.pulse or (round(w-179*scale),round(h-251*scale))
-    mist=args.mist or (round(w-250*scale),round(h-251*scale))
-    module=args.module or (round(w-68*scale),round(h-346*scale))
+    # 0.7.6 fresh/immersive defaults; pass --pulse/--mist/--module for a custom HUD or cutout.
+    densities=re.findall(r"density:\s*(\d+)",adb('shell','wm','density').decode(),re.I)
+    density=float(densities[-1])/160 if densities else 1.0
+    tap_hud=max(48,48*density/scale); cap=max(76,tap_hud+9); edge=7+max(31,tap_hud*.5)
+    field_h=h/scale-10
+    ux=5+(179 if field_h<460 or 5+10+137+27+max(35,tap_hud*.5)+5>h/scale-5-264 else 50)
+    mist=args.mist or (round(ux*scale),round(h-269*scale))
+    pulse=args.pulse or (round((ux+max(82,tap_hud+10))*scale),mist[1])
+    module=args.module or (round(w-(5+edge+2*cap)*scale),round((5+edge)*scale))
     # Unique file: neither this script nor the user needs to overwrite an existing device movie.
     ref=f'/data/local/tmp/frontgrid-utility-{int(time.time()*1000)}.mp4'
     movie=args.out/'touch-session.mp4'

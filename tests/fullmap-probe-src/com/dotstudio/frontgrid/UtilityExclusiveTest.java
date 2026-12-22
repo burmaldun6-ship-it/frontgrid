@@ -5,9 +5,7 @@ import android.view.KeyEvent;
 
 public final class UtilityExclusiveTest {
     private static final float S=TouchLayout.hudScale(1024,462);
-    private static final float FIRE_X=1024-69*S,FIRE_Y=462-150*S;
-    private static final float RELOAD_X=1024-166*S,RELOAD_Y=462-151*S;
-    private static final float UTILITY_X=1024-179*S,UTILITY_Y=462-251*S;
+    private static float FIRE_X,FIRE_Y,RELOAD_X,RELOAD_Y,UTILITY_X,UTILITY_Y;
     private static final class Scene {
         final Game g=new Game(MapData.ALL[0],MatchMode.DEATHMATCH);
         final Simulation sim=g.sim;
@@ -18,6 +16,10 @@ public final class UtilityExclusiveTest {
                  w.kickPitch,w.kickYaw,w.spread,w.automatic,w.mode,w.group==Arsenal.PRECISION,index));
             for(int i=1;i<sim.actors.length;i++){sim.actors[i].wait=999;sim.actors[i].canThrow=false;}
             hud.onSizeChanged(1024,462,0,0);
+            TouchLayout b=new TouchLayout(g.context);b.frame(1024/S,462/S,0,0,0,0,125,100,66,48/S);
+            FIRE_X=b.x[TouchLayout.FIRE]*S;FIRE_Y=b.y[TouchLayout.FIRE]*S;
+            RELOAD_X=b.x[TouchLayout.RELOAD]*S;RELOAD_Y=b.y[TouchLayout.RELOAD]*S;
+            UTILITY_X=b.x[TouchLayout.PULSE]*S;UTILITY_Y=b.y[TouchLayout.PULSE]*S;
         }
         void tick(){
             float dt=.02f,sen=.145f*(hud.aim?.64f:1),steps=1;

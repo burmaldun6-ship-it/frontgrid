@@ -272,10 +272,14 @@ def quiet():
     before=state(ui)
     shot("quiet-before",gameplay=True)
     scale=max(.42,min(W/954,H/502))
-    tap(W-68*scale,H-346*scale);time.sleep(1.05)
+    densities=re.findall(r"density:\s*(\d+)",shell("wm","density"),re.I)
+    density=float(densities[-1])/160 if densities else 1.0
+    target=max(48,48*density/scale); edge=7+max(31,target*.5); cap=max(76,target+9)
+    xy=(W-(5+edge+2*cap)*scale,(5+edge)*scale) # new top row, unmodified immersive layout
+    tap(*xy);time.sleep(1.05)
     if state(read_ui())==before:raise AssertionError("Touch did not commit module transition")
     shot("quiet-after",gameplay=True)
-    tap(W-68*scale,H-346*scale);time.sleep(1.05)
+    tap(*xy);time.sleep(1.05)
     if state(read_ui())!=before:raise AssertionError("Second touch did not reverse module transition")
     record("native module button changed state in both directions; stable endpoint screenshots captured")
     record("to verify animation itself, capture mid-transition frames and inspect separately")

@@ -22,8 +22,15 @@ public final class ReloadFireTouchProbe {
             for(int i=1;i<s.actors.length;i++){s.actors[i].hp=10000;s.actors[i].wait=999f;s.actors[i].canThrow=false;}
             hud=new GameHud(new Context(),game);hud.onSizeChanged(width,height,0,0);
             float scale=Math.max(.42f,Math.min(width/954f,height/502f));
-            fireX=width-69*scale;fireY=height-150*scale;
-            reloadX=width-166*scale;reloadY=height-151*scale;
+            float fx=width-69*scale,fy=height-150*scale,rx=width-166*scale,ry=height-151*scale;
+            try{
+                java.lang.reflect.Field field=GameHud.class.getDeclaredField("layout");field.setAccessible(true);
+                Object u=field.get(hud);Class<?> cls=u.getClass();
+                int fire=cls.getDeclaredField("FIRE").getInt(null),reload=cls.getDeclaredField("RELOAD").getInt(null);
+                float[] xs=(float[])cls.getDeclaredField("x").get(u),ys=(float[])cls.getDeclaredField("y").get(u);
+                fx=xs[fire]*scale;fy=ys[fire]*scale;rx=xs[reload]*scale;ry=ys[reload]*scale;
+            }catch(NoSuchFieldException legacyLayout){}catch(ReflectiveOperationException err){throw new AssertionError(err);}
+            fireX=fx;fireY=fy;reloadX=rx;reloadY=ry;
         }
         void frame(){
             s.step(DT,hud.str(),hud.walk(),hud.dx,hud.dy,hud.fireHeld()&&!hud.utility.busy(),
