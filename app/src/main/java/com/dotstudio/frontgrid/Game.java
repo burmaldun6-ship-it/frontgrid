@@ -13,19 +13,29 @@ import java.util.ArrayList;
  * the independent GL thread reads only published immutable frames. */
 public final class Game {
     public static final class ActorView {
-        public final float x,z,yaw,hurt,stride;
+        public final float x,z,yaw,hurt,stride,feet,heightScale;
         public final int team,weapon,weaponSkin;
         public final boolean alive,watched;
         ActorView(Simulation.Actor a,boolean watched){
             x=a.x;z=a.z;yaw=a.yaw;hurt=a.hurt;team=a.team;alive=a.alive();this.watched=watched;
-            weapon=a.kit.slot;weaponSkin=a.kit.skin;
+            weapon=a.kit.slot;weaponSkin=a.kit.skin;feet=0;heightScale=1;
             stride=(float)Math.sin(a.travel*9f)*a.walkBlend;
+        }
+        ActorView(LanArena.Actor a,float x,float y,float z,float yaw,boolean watched){
+            this.x=x;this.z=z;this.yaw=yaw;feet=y;heightScale=PlayerMotion.heightScale(a.stance);
+            hurt=a.hurt;team=a.team;alive=a.alive&&a.connected;this.watched=watched;
+            weapon=a.slot;weaponSkin=a.skin;stride=(float)Math.sin(a.travel*9f)*a.walkBlend;
         }
     }
     public static final class EffectView {
         public final int kind,team;
         public final float x,y,z,radius,life,maxLife,contactTime,contactX,contactY,contactZ;
         public final float[] trail;
+        EffectView(LanArena.Effect e){
+            kind=e.kind;team=e.team;x=e.x;y=e.y;z=e.z;radius=e.radius;life=e.life;maxLife=e.maxLife;
+            contactTime=contactX=contactY=contactZ=0;trail=EMPTY_TRAIL;
+        }
+        private static final float[] EMPTY_TRAIL=new float[0];
         EffectView(ArenaSystems.Effect e){this(e,null);}
         EffectView(ArenaSystems.Effect e,SpectatorCamera spectator){
             kind=e.kind;team=e.team;x=e.x;y=e.y;z=e.z;radius=e.radius;life=e.life;maxLife=e.maxLife;
@@ -45,6 +55,10 @@ public final class Game {
     public static final class BotFlashView {
         public final float x,z,endX,endY,endZ,life,ownerX,ownerZ;
         public final int team;
+        BotFlashView(LanArena.Actor a){
+            x=ownerX=a.x;z=ownerZ=a.z;endX=a.shotEndX;endY=a.shotEndY;endZ=a.shotEndZ;
+            life=a.flash;team=a.team;
+        }
         BotFlashView(BotDirector.Flash f,SpectatorCamera observer){this(f,observer,null);}
         BotFlashView(BotDirector.Flash f,SpectatorCamera observer,Simulation.Actor owner){
             x=f.x;z=f.z;life=f.life;team=f.team;
@@ -70,17 +84,34 @@ public final class Game {
         public final float relayProgressA,relayProgressB,flagHeight,arenaTime,deviceRemaining,deviceProgress;
         public final int mode,flagSide,deviceAttackers;
         public final boolean deviceLit;
-        public final boolean hit,aim,precision,spectating;
+        public final boolean hit,aim,precision,spectating,lan;
         public final int watchedId,watchedHp,watchNumber,watchCount,watchedWeapon;
         public final float watchedX,watchedZ,watchedYaw;
         public final float aimBlend,zoom,reticleX,reticleY;
+        /** LAN consumes an already simulated snapshot. Constructing this frame creates no bots and
+         * never runs the single-player input path. Local look/interpolation are presentation only. */
+        Frame(LanArena.Snap s,LanArena.Actor me,LanPose pose){
+            lan=true;map=ArenaSelection.at(s.mapIndex);mode=s.mode;
+            spectating=!me.alive;LanArena.Actor watch=pose.watch;
+            watchedId=watch==null?-1:watch.id;watchedHp=watch==null?0:watch.hp;watchedWeapon=watch==null?-1:watch.slot;
+            watchedX=watch==null?me.x:watch.x;watchedZ=watch==null?me.z:watch.z;watchedYaw=watch==null?me.yaw:watch.yaw;
+            watchCount=pose.watchCount;watchNumber=pose.watchNumber;
+            x=pose.x;y=pose.y;z=pose.z;yaw=pose.yaw;pitch=pose.pitch;
+            aim=me.aim&&!spectating;aimBlend=spectating?0:me.aimBlend;precision=Arsenal.ALL[me.slot].group==Arsenal.PRECISION;
+            zoom=AimTuning.zoom(aimBlend);reticleX=me.reticleX;reticleY=me.reticleY;
+            shotX=me.x;shotY=me.y+Simulation.EYE*PlayerMotion.heightScale(me.stance)-.08f;shotZ=me.z;
+            shotEndX=me.shotEndX;shotEndY=me.shotEndY;shotEndZ=me.shotEndZ;shotLife=spectating?0:me.flash;hit=me.shotHit;
+            actors=pose.actors;botFlashes=pose.flashes;effects=pose.effects;utilityGuide=null;
+            relayProgressA=s.flagRed;relayProgressB=s.flagBlue;flagSide=s.flagSide;flagHeight=s.flagHeight;
+            arenaTime=s.tick/30f;deviceLit=s.planted;deviceAttackers=s.attacker;deviceRemaining=s.deviceTime;deviceProgress=s.useProgress;
+        }
         Frame(Simulation s,boolean aim){this(s,aim,newView(s));}
         private static SpectatorCamera newView(Simulation s){
             SpectatorCamera camera=new SpectatorCamera(s);camera.update(0);return camera;
         }
         Frame(Simulation s,boolean aim,SpectatorCamera camera){this(s,aim,camera,null);}
         Frame(Simulation s,boolean aim,SpectatorCamera camera,UtilityGuide guide){
-            map=s.map;
+            lan=false;map=s.map;
             spectating=camera.on();
             utilityGuide=spectating?null:guide;
             Simulation.Actor ally=camera.target();

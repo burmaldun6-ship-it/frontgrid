@@ -42,10 +42,15 @@ final class GameAudio {
     static boolean route(Simulation s,float x,float y,float z,float sin,float cos,float px,float pz,
                          boolean step,boolean friendly,Mix out){
         float dx=px-x,dz=pz-z,dist=(float)Math.sqrt(dx*dx+dz*dz);
-        float range=step?STEP_RANGE:SHOT_RANGE;
-        if(dist>=range)return false;
+        if(dist>=(step?STEP_RANGE:SHOT_RANGE))return false;
         // A low barrier can block the sole of a foot while a cue above it stays open.
         boolean wall=!s.line(x,y,z,px,step?.28f:1.28f,pz);
+        return mix(dx,dz,dist,sin,cos,step,friendly,wall,out);
+    }
+    static boolean mix(float dx,float dz,float dist,float sin,float cos,boolean step,boolean friendly,
+                       boolean wall,Mix out){
+        float range=step?STEP_RANGE:SHOT_RANGE;
+        if(dist>=range)return false;
         float depth=dist/(step?4.8f:8.6f);
         float gain=Simulation.clamp(1.95f*(1-dist/range),0,1)/(1+depth*depth);
         if(wall)gain*=step?.38f:.47f;

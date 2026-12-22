@@ -82,7 +82,9 @@ public final class WorldRenderer implements GLSurfaceView.Renderer {
         "if(uDetail>0.5){ float d=fract(sin(dot(mod(gl_FragCoord.xy,64.0),vec2(12.9898,78.233)))*4375.1); c+=vec3((d-0.5)*0.005); }"+
         "gl_FragColor=vec4(clamp(c*uBrightness,0.0,1.0),1.0); }\n";
 
-    private final Game game;
+    interface FrameSource { Game.Frame frame(); }
+    private final FrameSource source;
+    private final Settings settings;
     private final float[] view = new float[16], perspective = new float[16], viewProjection = new float[16];
     private final int[] landscapeVbo = new int[2];
     private Chunk[] chunks = new Chunk[0];
@@ -138,7 +140,11 @@ public final class WorldRenderer implements GLSurfaceView.Renderer {
     private int surfaceW = 1, surfaceH = 1;
 
     public WorldRenderer(Game game) {
-        this.game = game;
+        this(game.settings,game::frame);
+    }
+
+    WorldRenderer(Settings settings,FrameSource source) {
+        this.source=source;this.settings=settings;
         skyTriangle.put(new float[]{-1f,-1f, 3f,-1f, -1f,3f}).position(0);
     }
 
@@ -167,7 +173,7 @@ public final class WorldRenderer implements GLSurfaceView.Renderer {
     }
 
     @Override public void onDrawFrame(GL10 unused) {
-        Game.Frame frame = game.frame();
+        Game.Frame frame = source.frame();
         frameTriangles=0;frameCalls=0;
         GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT);
         if (frame == null || frame.map == null) {
@@ -175,7 +181,7 @@ public final class WorldRenderer implements GLSurfaceView.Renderer {
             return;
         }
 
-        Settings opts = game.settings;
+        Settings opts = settings;
         float brightness = bounded(opts.brightness,.50f,1.50f);
         final int tier=qualityTier(opts);
         final Game.EffectView[] effects=frame.effects;
@@ -197,7 +203,7 @@ public final class WorldRenderer implements GLSurfaceView.Renderer {
         // graphics range still controls fog and detail, never whether a valid
         // NPC contact vanishes. Keep the existing in-cloud/spectator limits.
         float combatFar=frame.spectating?far:
-            (BotDirector.maxContactRange(opts.difficulty)+1.2f)*(1f-haze)+4.8f*haze;
+            (frame.lan?42f:BotDirector.maxContactRange(opts.difficulty)+1.2f)*(1f-haze)+4.8f*haze;
         float sceneFar=Math.max(far,combatFar);
         float actorFogFar=sceneFar>far?Math.max(far,combatFar*(1f+.24f*(1f-haze))):far;
 
@@ -264,11 +270,14 @@ public final class WorldRenderer implements GLSurfaceView.Renderer {
         for(int ai=0;ai<frame.actors.length;ai++){
             if(actorRange2[ai]<0)continue;
             Game.ActorView actor=frame.actors[ai];drawnActors++;
+            int meshStart=actors.size;
             actorBuilder.start(actors,actor.x,0f,actor.z,actor.yaw);
             float detailDistance=ACTOR_RANGE[tier];
             if(actorRange2[ai]<detailDistance*detailDistance){buildActor(actorBuilder,actor,hiProp[ai]);detailed++;}
             else buildActorLite(actorBuilder,actor);
-            if(actor.watched)jewel(actors,actor.x,1.83f,actor.z,.105f,.42f,teamColor(actor.team),false);
+            if(actor.feet!=0||actor.heightScale!=1) for(int v=meshStart+1;v<actors.size;v+=FLOATS)
+                actors.data[v]=actor.feet+actors.data[v]*actor.heightScale;
+            if(actor.watched)jewel(actors,actor.x,actor.feet+1.83f*actor.heightScale,actor.z,.105f,.42f,teamColor(actor.team),false);
             if (opts.shadows) {
                 disk(softShadows,actor.x+.10f,actor.z+.08f,.42f,.29f,.007f,tier>=4?20:12,DARK);
                 if(tier>1)disk(hardShadows,actor.x+.04f,actor.z+.04f,.29f,.21f,.010f,tier>=4?16:9,DARK);

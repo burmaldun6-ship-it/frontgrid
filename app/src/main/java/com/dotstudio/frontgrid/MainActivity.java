@@ -33,6 +33,8 @@ public final class MainActivity extends Activity {
 
     public Settings settings;
     private Game game;
+    private LanScreens lanScreens;
+    private LanMatch lanMatch;
     private FrameLayout gameFrame, overlay;
     private String screen="home";
     private boolean paused, resultOpen, inForeground, shopFromPause, shopArmorTab=true;
@@ -73,14 +75,17 @@ public final class MainActivity extends Activity {
     @Override protected void onResume(){
         super.onResume();inForeground=true;hideBars();
         if(game!=null&&!paused&&!resultOpen)game.onResume();
+        if(lanMatch!=null)lanMatch.resume();
     }
     @Override protected void onPause(){
-        inForeground=false;if(game!=null)game.onPause();super.onPause();
+        inForeground=false;if(game!=null)game.onPause();if(lanMatch!=null)lanMatch.pause();super.onPause();
     }
     @Override protected void onDestroy(){
-        if(game!=null){game.dispose();game=null;}super.onDestroy();
+        if(game!=null){game.dispose();game=null;}leaveLanMatchView();if(lanScreens!=null){lanScreens.close();lanScreens=null;}super.onDestroy();
     }
     @Override public void onBackPressed(){
+        if(lanMatch!=null){confirmLeaveLan();return;}
+        if(lanScreens!=null&&lanScreens.back())return;
         if("game_controls".equals(screen)||"controls".equals(screen)){showSettings(game!=null);return;}
         if(game!=null){
             if("game_shop".equals(screen)){ closeShop(); return; }
@@ -149,9 +154,31 @@ public final class MainActivity extends Activity {
         screen="home";
         MenuTheme menu=new MenuTheme(this,mainPad);
         setContentView(menu.board(settings,this::showBots,this::startGame,this::showMaps,
-            this::showModes,this::openArsenal,()->showSettings(false)));
+            this::showModes,this::openArsenal,()->showSettings(false),this::openLan));
         hideBars();
     }
+    private void openLan(){
+        if(lanScreens!=null)lanScreens.close();
+        screen="lan";lanScreens=new LanScreens(this);lanScreens.open();hideBars();
+    }
+    void openLanMatch(LanPeer peer){
+        if(lanScreens==null||isFinishing()||isDestroyed()||!peer.open()||lanMatch!=null)return;
+        screen="lan_match";lanMatch=new LanMatch(this,settings,peer);
+        setContentView(lanMatch.view());hideBars();if(inForeground)lanMatch.resume();
+    }
+    void leaveLanMatchView(){if(lanMatch!=null){LanMatch old=lanMatch;lanMatch=null;old.dispose();}screen="lan";}
+    void returnFromLan(){
+        leaveLanMatchView();if(lanScreens!=null){LanScreens old=lanScreens;lanScreens=null;old.close();}
+        showHome();
+    }
+    void lanEnded(LanMatch match,LanPeer peer){
+        if(lanMatch!=match||lanScreens==null)return;
+        leaveLanMatchView();if(peer.pendingResult()!=null)lanScreens.showResults(peer);
+        else lanScreens.showLobby();
+    }
+    void lanChat(LanPeer peer){if(lanScreens!=null)lanScreens.showChat(peer);}
+    boolean isCurrentLanMatch(LanMatch match){return match!=null&&lanMatch==match&&lanScreens!=null&&!isFinishing()&&!isDestroyed();}
+    void confirmLeaveLan(){LanMatch current=lanMatch;if(current!=null)current.confirmExit();}
     private void choiceStyle(TextView button,boolean on){
         button.setSelected(on);button.setTextColor(on?BG:TEXT);
         button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33ffffff),

@@ -44,13 +44,13 @@ final class MenuTheme {
         fontScale=c.getResources().getConfiguration().fontScale;
     }
 
-    View board(Settings s,Runnable bots,Runnable play,Runnable maps,Runnable mode,Runnable arsenal,Runnable settings){
+    View board(Settings s,Runnable bots,Runnable play,Runnable maps,Runnable mode,Runnable arsenal,Runnable settings,Runnable lan){
         final int mapSlot=ArenaSelection.clamp(s.mapIndex);
         final MapData map=ArenaSelection.at(mapSlot);
         final MatchRoster roster=s.roster();
         LinearLayout shell=col();
         shell.setBackgroundColor(COAL);
-        shell.addView(toolbar(roster),lp(FILL,WRAP));rule(shell,RULE);
+        shell.addView(toolbar(roster,lan),lp(FILL,WRAP));rule(shell,RULE);
         LinearLayout board= widthDp < 510 ? col() : row();
         board.setPadding(dp(margin),dp(margin),dp(margin),dp(margin));
 
@@ -112,7 +112,7 @@ final class MenuTheme {
         return shell;
     }
 
-    private View toolbar(MatchRoster roster){
+    private View toolbar(MatchRoster roster,Runnable lan){
         LinearLayout bar=row();
         bar.setGravity(Gravity.CENTER_VERTICAL);bar.setBackgroundColor(BAR);bar.setMinimumHeight(dp(53));
         bar.setPadding(dp(margin),dp(6),dp(margin),dp(6));
@@ -121,6 +121,9 @@ final class MenuTheme {
         if(Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);
         bar.addView(title,new LinearLayout.LayoutParams(0,WRAP,1));
         space(bar,9);
+        TextView local=action("ИГРА ПО WI-FI",false,lan);
+        local.setContentDescription("Локальная игра по Wi-Fi");
+        bar.addView(local,lp(WRAP,WRAP));space(bar,12);
         bar.addView(new Mark(c,4),lp(dp(12),dp(12)));space(bar,5);
         TextView status=label("ОФЛАЙН • "+roster.sizeLabel(),11,MINT,MONO,.025f);
         status.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);bar.addView(status,lp(WRAP,WRAP));
